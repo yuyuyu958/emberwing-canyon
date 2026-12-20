@@ -1,8 +1,8 @@
 # EMBERWING — Golden-Hour Canyon Seaplane
 
-[![Best Flight Game](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
-[![Rank](https://make.fun/badge/yuyuyu958/emberwing-canyon/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
-[![Reward](https://make.fun/badge/yuyuyu958/emberwing-canyon/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
+[![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261220-1200/yuyuyu958/emberwing-canyon/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261220-1200/yuyuyu958/emberwing-canyon/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
 A complete, offline, single-page flight game: pilot a crimson-and-cream floatplane through a low-poly canyon at golden hour, thread ember rings strung between hot-air balloons, outfly your rival VESPER to the dock, then grease a splashdown on the river runway before the sun goes down.
 
