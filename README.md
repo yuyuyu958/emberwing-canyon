@@ -1,0 +1,105 @@
+# EMBERWING — Golden-Hour Canyon Seaplane
+
+[![Best Flight Game](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
+[![Rank](https://make.fun/badge/yuyuyu958/emberwing-canyon/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
+[![Reward](https://make.fun/badge/yuyuyu958/emberwing-canyon/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
+
+A complete, offline, single-page flight game: pilot a crimson-and-cream floatplane through a low-poly canyon at golden hour, thread ember rings strung between hot-air balloons, outfly your rival VESPER to the dock, then grease a splashdown on the river runway before the sun goes down.
+
+Every pixel and every sound is generated at runtime by hand-written Canvas 2D and Web Audio code — no libraries, no images, no fonts, no network. The renderer is a small custom software-3D pipeline (perspective projection, depth-sorted painter's pass, procedural sky, fog, water reflections, glow and particle effects), which is why the whole game is a handful of readable classic scripts.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| `Enter` | Start sortie from the title / confirm in menus |
+| `W` / `↑` | Throttle up & climb |
+| `S` / `↓` | Throttle down & descend |
+| `A` `D` / `←` `→` | Bank & turn |
+| `Q` / `E` | Rudder |
+| `Shift` / `Ctrl` | Fine throttle |
+| `Space` | Takeoff assist / air brake |
+| `F` | Flaps |
+| `B` | Water brake |
+| `G` | Drop mail |
+| `C` | Camera (chase / cockpit) |
+| `M` | Expand canyon map |
+| `P` | Photo mode |
+| `L` | Language (English / 中文) |
+| Mouse drag | Look around |
+| `Tab` | Contract board |
+| `H` | Hangar |
+| `O` | Settings |
+| `Esc` | Pause in flight / back in menus |
+| `↑` `↓` (menus) | Pick a contract on the board |
+| `Enter` (debrief) | Fly the next suggested sortie |
+| `R` (pause / debrief) | Restart the sortie / fly it again |
+
+Holding **W** (or **↑**) alone is enough to throttle up and lift off from the water in under 4 seconds.
+
+## Features
+
+- **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times and three-star ratings.
+- **Career progression**: earn pay from contract fee, time bonus, splashdown grade, streak multiplier, feats and hidden objectives; unlock later contracts as you complete earlier ones and climb six pilot ranks.
+- **Splashdown grading**: glideslope, centerline, airspeed, sink rate and spray are scored into an S–D grade, shown on a full Flight Recorder debrief with route trace, altitude/speed profile, pay breakdown, feat unlocks and event timeline.
+- **Five refits** in the hangar — long-range tanks, tuned engine, reinforced floats, dock lamps (lights the approach and widens the gate assist) and vario — plus **four liveries** (Sunset, Crimson, Teal, Storm).
+- **Ten feats** with cash bonuses (first sortie, streak, feather landing, thermal, giant ring, postcard, dust, slalom, collector, ace).
+- **Living canyon**: procedural low-poly mesas, river bends, docks, bridges, a balloon festival, flocks of birds, drifting dust and spray, water reflections and daylit fog — all regenerated from a seed.
+- **Rival pilot VESPER** races the same route beside you in a teal floatplane, with an on-screen gap meter.
+- **Flight model**: throttle/rpm, airspeed, lift, flaps, fuel burn, engine temperature and airframe wear, with damage that must be repaired in the hangar.
+- **Two languages** (English and 简体中文) toggled live with `L`, plus difficulty presets, HUD scale, volume, mute and invert-pitch settings.
+- **Auto-save** of career progress, refits, liveries, feats and settings to local storage.
+- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language and simulates a crash debrief, writing the result JSON into `#test-result`.
+- **Staged screenshot scenes**: `?shot=title`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (add `&lang=zh` for Chinese).
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Title](screenshots/1-title.jpg) | ![Flight](screenshots/2-flight.jpg) |
+| ![Landing](screenshots/3-landing.jpg) | ![Debrief](screenshots/4-debrief.jpg) |
+
+## Run it
+
+No build step and no dependencies. Because the page is plain static files, you can open `game/index.html` directly in a desktop browser (it works from `file://`), or serve it locally:
+
+```sh
+node serve.ts
+# then open http://localhost:8080
+```
+
+`serve.ts` is a tiny Node 22 static server for `game/`; pass `--port 9000` to change the port. Any static file server pointed at `game/` works just as well.
+
+Handy URLs:
+
+- `game/index.html?test=enter` — built-in self-test (read `#test-result`)
+- `game/index.html?shot=title` / `?shot=flight` / `?shot=landing` / `?shot=debrief` — staged showcase scenes
+- `game/index.html?lang=zh` — start in Chinese
+
+## Project layout
+
+```
+game/
+  index.html          page shell, canvas stage and all interface CSS
+  src/
+    i18n.js           English / Chinese string table and lookup
+    world.js          seeded canyon terrain, river, docks and landmarks
+    plane-model.js    procedural seaplane geometry, liveries and palette
+    flight-model.js   flight, fuel, engine, damage and water physics
+    missions.js       contracts, sortie state machine, scoring, feats, save
+    audio.js          Web Audio engine, wind, water and UI sound synthesis
+    renderer.js       software-3D scene renderer, sky, water and particles
+    hud.js            in-flight instrument panel, map, minimap and prompts
+    ui.js             title, contract board, hangar, settings, pause, debrief
+    main.js           boot, input, game loop, staged shots and self-test
+screenshots/          four 1280x720 JPEG captures
+shots.json            the ?shot= queries that produce the screenshots
+```
+
+## How it is verified
+
+- `node --check game/src/*.js` passes for every script.
+- Headless Edge on `file://.../game/index.html?test=enter` reports `title: TEST-PASS`, `errors: []`, `airborne: true`, `liftoffT` well under 10 s.
+- `MAKEFUN_OUTPUT_DIR=out node main.ts` packages `game/`, `screenshots/` and `dossier.json`.
+
+The game contains no `http://` or `https://` references and makes no network requests.
