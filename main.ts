@@ -1,18 +1,19 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// EMBERWING — Golden-Hour Canyon Seaplane: hand-in entrypoint (customized for this entry).
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// The game is this directory's game/ folder: plain static files a desktop browser loads offline
+// (game/index.html plus ten readable classic scripts under game/src/ — seeded canyon world,
+// procedural seaplane model, flight model, contract/sortie logic, Web Audio synth, software-3D
+// renderer, HUD, menus, and the boot/input/self-test loop). No library, no bundler, no network.
+//
+// This program hands the entry in: it copies game/ and screenshots/ from beside this file to
+// /output, asks the vendored make.fun library for the dossier (cover, images, capped source
+// text), and stamps that dossier with EMBERWING's own metadata (title, tagline, screenshot
+// captions, controls, source layout) before writing /output/dossier.json.
+//
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +39,63 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+// ---- EMBERWING entry metadata --------------------------------------------------------------------------------
+// Authored for this entry: beside the library's cover/images/text fields the judge also gets a short
+// dossier banner and structured metadata about what was handed in. Screenshot captions are pulled from
+// shots.json at run time so the dossier always describes the four images that were actually shipped.
+const EMBERWING = {
+  title: 'EMBERWING — Golden-Hour Canyon Seaplane',
+  tagline: 'Thread ember rings through a low-poly canyon at golden hour, outfly VESPER and grease a splashdown before sunset.',
+  competition: 'best-flight-game-20261220-1200',
+  repo: 'yuyuyu958/emberwing-canyon',
+  entrypoint: 'game/index.html',
+  offline: true,
+  controls: 'Enter start · W/↑ throttle + climb · S/↓ throttle down · A/D bank & turn · Q/E rudder · Shift/Ctrl fine throttle · Space takeoff assist / air brake · F flaps · B water brake · G drop mail · C camera · M map · P photo · L language · Tab board · H hangar · O settings · Esc pause',
+  sourceLayout: [
+    'game/index.html — page shell, canvas stage and interface CSS',
+    'game/src/i18n.js — English / Chinese string table',
+    'game/src/world.js — seeded canyon terrain, river, docks and landmarks',
+    'game/src/plane-model.js — procedural seaplane geometry, liveries and palettes',
+    'game/src/flight-model.js — flight, fuel, engine, damage and water physics',
+    'game/src/missions.js — contracts, sortie state machine, scoring, feats and save',
+    'game/src/audio.js — Web Audio engine, wind, water and UI synthesis',
+    'game/src/renderer.js — software-3D scene renderer, sky, water and particles',
+    'game/src/hud.js — in-flight instruments, map, minimap and prompts',
+    'game/src/ui.js — title, contract board, hangar, settings, pause and debrief',
+    'game/src/main.js — boot, input, game loop, staged shots and self-test',
+  ],
+};
+
+/** Reads the captions from shots.json; returns an empty map if the file is absent or unreadable. */
+function screenshotCaptions(): Record<string, string> {
+  const captions: Record<string, string> = {};
+  try {
+    const shots = JSON.parse(readFileSync(join(here, 'shots.json'), 'utf8')) as { name?: unknown; title?: unknown; query?: unknown }[];
+    for (const shot of shots) {
+      if (shot && typeof shot.name === 'string') {
+        const title = typeof shot.title === 'string' ? shot.title : '';
+        const query = typeof shot.query === 'string' ? shot.query : '';
+        captions[shot.name] = query ? `${title} [${query}]` : title;
+      }
+    }
+  } catch {
+    // Captions are optional metadata; the dossier still writes cleanly without them.
+  }
+  return captions;
+}
+
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  // Let the vendored library build and validate the dossier first (cover, images, source text).
+  const built = JSON.parse(Buffer.from(buildDossier(out, caps)).toString('utf8')) as Record<string, unknown>;
+  const images = Array.isArray(built.images) ? (built.images as { name?: unknown }[]) : [];
+  const entry = {
+    banner: `${EMBERWING.title} — ${EMBERWING.tagline}`,
+    ...EMBERWING,
+    screenshotCaptions: screenshotCaptions(),
+    screenshotFiles: images.map((img) => (typeof img.name === 'string' ? img.name : '')),
+  };
+  // Compact JSON keeps the stamped dossier within the same byte ballpark as the library's own output.
+  writeFileSync(join(out, 'dossier.json'), JSON.stringify({ ...built, entry }), 'utf8');
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
