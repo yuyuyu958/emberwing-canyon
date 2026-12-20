@@ -40,28 +40,32 @@ Holding **W** (or **↑**) alone is enough to throttle up and lift off from the 
 
 ## Features
 
-- **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times, three-star ratings and **gold/silver/bronze medal tiers** per contract.
+- **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times, three-star ratings and **gold/silver/bronze medal tiers** per contract. The final contract is a **night-return leg** that finishes at a lantern-lit Coyote Bluff dock.
+- **Canyon Festival Day**: deterministic festival days (and contracts 5 & 11) string bunting across the canyon, launch a low balloon parade along the river and place optional **gold festival bonus rings** that pay cash and trigger achievement toasts.
+- **Tiered hangar upgrade shop**: three upgrade tracks — **Engine Tuning**, **Float Reinforcement** and **Aero Paint** — each with **three priced tiers** (9 upgrades total) and real flight-model effects (+10% thrust per tier, +12% sink margin per tier, −5% drag per tier), shown alongside a live build summary.
+- **Story radio chapters**: five short EN/ZH radio chapters delivered between contracts, with in-flight HUD subtitles and a transcript panel on the debrief beside the latest logbook entry.
+- **Achievement toasts**: six persistent achievements (first flight, ring streak, festival ring, photo postcard, night return, feather splash) unlock live with gold toast banners and a chime.
 - **Daily contract**: one deterministic contract each day pays a +50% bonus once, is surfaced on the title and board, and marks itself done in the save.
 - **Pilot logbook** (`J`): career summary, per-contract medal cabinet and a rolling flight log of recent sorties with grade, medal, pay and time.
 - **Squall events**: warned gust fronts cross the canyon with crosswind, vertical gusts and turbulence; HUD banners and toasts count down the warning and announce the all-clear.
 - **Photo bonus moments**: scenic landmark windows along each route reward pressing `P` in the right place with a cash bonus, HUD prompt, sparkle burst and debrief event.
 - **Career progression**: earn pay from contract fee, time bonus, splashdown grade, streak multiplier, daily bonus, feats and hidden objectives; unlock later contracts as you complete earlier ones and climb six pilot ranks.
 - **Splashdown grading**: glideslope, centerline, airspeed, sink rate and spray are scored into an S–D grade, shown on a full Flight Recorder debrief with route trace, altitude/speed profile, pay breakdown, medal, feat unlocks and event timeline.
-- **Five refits** in the hangar — long-range tanks, tuned engine, reinforced floats, dock lamps (lights the approach and widens the gate assist) and vario — plus **four liveries** (Sunset, Crimson, Teal, Storm).
+- **Five refits** in the hangar — long-range tanks, tuned engine, reinforced floats, dock lamps (lights the approach and widens the gate assist) and vario — plus the three-tier upgrade shop above and **four liveries** (Sunset, Crimson, Teal, Storm).
 - **Ten feats** with cash bonuses (first sortie, streak, feather landing, thermal, giant ring, postcard, dust, slalom, collector, ace).
 - **Living golden-hour canyon**: layered strata with warm rim light, distant mesas, sun glare and god rays, river reflections and sparkle, low mist bands, more birds, riverside campfires, drifting pollen, wingtip trail ribbons, glowing title rings and richer sky gradients — all regenerated from a seed.
 - **Rival pilot VESPER** races the same route beside you in a dark floatplane, with an on-screen gap meter and taunting radio lines triggered by the race situation.
 - **Flight model**: throttle/rpm, airspeed, lift, flaps, fuel burn, engine temperature and airframe wear, with damage that must be repaired in the hangar.
 - **Two languages** (English and 简体中文) toggled live with `L`, plus difficulty presets, HUD scale, volume, mute and invert-pitch settings; all new title, HUD, logbook and event strings are translated.
 - **Auto-save** of career progress, refits, liveries, feats, daily contract, logbook and settings to local storage.
-- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language, verifies the logbook/daily/photo-moment systems and simulates a crash debrief, writing the result JSON into `#test-result`.
-- **Staged screenshot scenes**: `?shot=title`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (add `&lang=zh` for Chinese).
+- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language, verifies the logbook/daily/photo-moment systems, buys all three first-tier upgrades and checks their real effects, collects a festival bonus ring, checks radio chapters, the final night-return weather switch, achievement unlocks and logbook/radio debrief rendering, then simulates a crash scenario, writing the result JSON into `#test-result`.
+- **Staged screenshot scenes**: `?shot=hangar`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (plus `?shot=title`; add `&lang=zh` for Chinese).
 
 ## Screenshots
 
 | | |
 | --- | --- |
-| ![Title](screenshots/1-title.jpg) | ![Flight](screenshots/2-flight.jpg) |
+| ![Hangar](screenshots/1-title.jpg) | ![Flight](screenshots/2-flight.jpg) |
 | ![Landing](screenshots/3-landing.jpg) | ![Debrief](screenshots/4-debrief.jpg) |
 
 ## Run it
@@ -78,7 +82,7 @@ node serve.ts
 Handy URLs:
 
 - `game/index.html?test=enter` — built-in self-test (read `#test-result`)
-- `game/index.html?shot=title` / `?shot=flight` / `?shot=landing` / `?shot=debrief` — staged showcase scenes
+- `game/index.html?shot=hangar` / `?shot=flight` / `?shot=landing` / `?shot=debrief` — staged showcase scenes (`?shot=title` also works)
 - `game/index.html?lang=zh` — start in Chinese
 
 ## Project layout
@@ -87,16 +91,16 @@ Handy URLs:
 game/
   index.html          page shell, canvas stage and all interface CSS
   src/
-    i18n.js           English / Chinese string table and lookup
+    i18n.js           English / Chinese string table and lookup (new v3 strings included)
     world.js          seeded canyon terrain, river, docks and landmarks
     plane-model.js    procedural seaplane geometry, liveries and palette
     flight-model.js   flight, fuel, engine, damage and water physics
-    missions.js       contracts, sortie state machine, scoring, feats, save
+    missions.js       contracts, festival rings, night return, radio, upgrades, achievements, feats, save
     audio.js          Web Audio engine, wind, water and UI sound synthesis
-    renderer.js       software-3D scene renderer, sky, water and particles
+    renderer.js       software-3D scene renderer, festival bunting/parade, lantern docks, sky, water and particles
     hud.js            in-flight instrument panel, map, minimap and prompts
-    ui.js             title, contract board, hangar, logbook, settings, pause, debrief
-    main.js           boot, input, game loop, staged shots and self-test
+    ui.js             title, board, tiered upgrade hangar, logbook, settings, pause, debrief
+    main.js           boot, input, game loop, staged shots (incl. hangar) and self-test
 screenshots/          four 1280x720 JPEG captures
 shots.json            the ?shot= queries that produce the screenshots
 ```
@@ -104,7 +108,7 @@ shots.json            the ?shot= queries that produce the screenshots
 ## How it is verified
 
 - `node --check game/src/*.js` passes for every script.
-- Headless Edge on `file://.../game/index.html?test=enter` reports `title: TEST-PASS`, `errors: []`, `airborne: true`, `liftoffT` well under 10 s.
+- Headless Chromium on `file://.../game/index.html?test=enter` reports `title: TEST-PASS`, `errors: []`, `airborne: true`, `liftoffT` well under 10 s, and all new v3 checks (upgrades, festival ring, radio, night return, achievements, debrief logbook/radio) passing.
 - `MAKEFUN_OUTPUT_DIR=out node main.ts` packages `game/`, `screenshots/` and `dossier.json`.
 
 The game contains no `http://` or `https://` references and makes no network requests.

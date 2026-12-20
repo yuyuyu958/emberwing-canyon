@@ -315,6 +315,23 @@
     }
   }
 
+  function radioMsg(c, W, g) {
+    var so = g.sortie, rl = so && so.radioLine;
+    if (!rl || so.status !== 'flying') return;
+    var ck = g.camMode === 'cockpit', w = ck ? 420 : 320, h = 62, x = ck ? W / 2 - w / 2 : 18, y = ck ? 398 : 470;
+    panel(c, x, y, w, h, 11, 'rgba(7,36,48,0.9)', 'rgba(255,179,71,0.62)', 1.5);
+    txt(c, EW.t('radio.label', { n: so.radio ? so.radio.id : 1 }), x + 11, y + 17, fnt(800, 9.5), '#ffcf8a');
+    var words = EW.t(rl.key).split(' '), lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var test = cur ? cur + ' ' + words[i] : words[i];
+      c.font = fnt(700, 12.5);
+      if (cur && c.measureText(test).width > w - 24) { lines.push(cur); cur = words[i]; } else cur = test;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > 2) { lines.length = 2; lines[1] = lines[1].slice(0, Math.max(8, lines[1].length - 1)) + '…'; }
+    for (i = 0; i < lines.length; i++) txt(c, lines[i], x + 11, y + 36 + i * 16, fnt(700, 12.5), CR);
+  }
+
   function warnings(c, W, H, g) {
     var fl = g.fl, so = g.sortie, t = g.time, y = 116, tw;
     function banner(str, bg, fg, border, blink) {
@@ -449,7 +466,7 @@
       if (!g || !g.fl || !g.sortie) return;
       var fl = g.fl, hs = g.hudScale || 1, ck = g.camMode === 'cockpit', ph = g.camMode === 'photo';
       c.lineCap = 'round'; c.lineJoin = 'round';
-      if (ck) { cockpit(c, W, H, g); topBar(c, W, g); ribbon(c, W, g); rivalBar(c, g); guidance(c, W, g); markers(c, W, H, g); warnings(c, W, H, g); return; }
+      if (ck) { cockpit(c, W, H, g); topBar(c, W, g); ribbon(c, W, g); rivalBar(c, g); guidance(c, W, g); markers(c, W, H, g); warnings(c, W, H, g); radioMsg(c, W, g); return; }
       topBar(c, W, g);
       if (ph) { warnings(c, W, H, g); return; }
       c.save();
@@ -458,7 +475,7 @@
       if (g.bigMap) map(c, W / 2 - 300, 118, 600, 572, g, true);
       else { map(c, W - 186, H - 182, 168, 170, g, false); txt(c, EW.t('hud.map'), W - 178, H - 168, fnt(800, 9), 'rgba(255,207,138,0.75)'); }
       c.restore();
-      guidance(c, W, g); markers(c, W, H, g); warnings(c, W, H, g);
+      guidance(c, W, g); markers(c, W, H, g); warnings(c, W, H, g); radioMsg(c, W, g);
     }
   };
 })();

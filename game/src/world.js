@@ -233,6 +233,32 @@
     return { x: x, z: f.z, y: Math.max(0.6, W.terrainHeight(x, f.z)), side: f.side, ph: i * 1.73 };
   });
 
+  /* festival bunting spans strung across the canyon on tall fiesta poles */
+  W.bunting = [];
+  for (var bzi = 0; bzi < 25; bzi++) {
+    var bz = -1150 + bzi * 95, bhw = W.riverHalf(bz), bexp = 8;
+    var zl = bz + 4 * Math.sin(bzi * 1.1), zr = bz - 4 * Math.cos(bzi * 0.9);
+    var yl = 23 + 6 * Math.sin(bzi * 1.37), yr = 23 + 6 * Math.cos(bzi * 0.83);
+    W.bunting.push({
+      i: bzi, xL: W.riverX(zl) - bhw - bexp, zL: zl, yL: yl,
+      xR: W.riverX(zr) + bhw + bexp, zR: zr, yR: yr, sag: 4.5 + (bzi % 3) * 1.1
+    });
+  }
+
+  /* low festival balloon parade drifting along the river */
+  var paradeDefs = [
+    { z: -620, off: -16, y: 42, pal: 'crimson' }, { z: -530, off: 14, y: 36, pal: 'teal' },
+    { z: -440, off: -18, y: 31, pal: 'amber' }, { z: -350, off: 16, y: 34, pal: 'plum' },
+    { z: -260, off: -20, y: 29, pal: 'crimson' }, { z: -170, off: 15, y: 33, pal: 'teal' },
+    { z: -80, off: -17, y: 30, pal: 'amber' }, { z: 10, off: 19, y: 35, pal: 'crimson' },
+    { z: 110, off: -14, y: 31, pal: 'plum' }, { z: 260, off: 18, y: 38, pal: 'teal' },
+    { z: 470, off: -16, y: 34, pal: 'amber' }, { z: 720, off: 18, y: 40, pal: 'crimson' },
+    { z: 930, off: -15, y: 36, pal: 'teal' }
+  ];
+  W.parade = paradeDefs.map(function (b, i) {
+    return { id: i, z: b.z, off: b.off, y: b.y, pal: b.pal, R: 8.6 + (i % 3) * 0.7, phase: i * 1.667, x: W.riverX(b.z) + b.off };
+  });
+
   /* ==========================================================================
      Static meshes: the heightfield is a corridor grid that follows the river.
      Every quad carries its sun-lit colour; renderer adds distance haze live.

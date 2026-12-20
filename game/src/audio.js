@@ -147,6 +147,9 @@
           A.burst(0.9, 0.42, 420, 0.5, 'lowpass');
           A.blip(70, 0.5, 'sawtooth', 0.14); A.blip(52, 0.7, 'square', 0.08, 0.08);
           break;
+        case 'ach':
+          A.blip(880, 0.12, 'triangle', 0.08); A.blip(1175, 0.12, 'triangle', 0.08, 0.09); A.blip(1568, 0.24, 'triangle', 0.09, 0.18);
+          break;
         case 'fanfare':
           A.blip(523, 0.16, 'triangle', 0.09); A.blip(659, 0.16, 'triangle', 0.09, 0.13);
           A.blip(784, 0.16, 'triangle', 0.09, 0.26); A.blip(1047, 0.36, 'triangle', 0.1, 0.39);

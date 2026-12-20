@@ -12,7 +12,8 @@
     golden: { key: 'golden', labelKey: 'wx.golden', haze: 0.10, turbulence: 0.14, rain: 0, dusk: 0, storm: 0, thermalMul: 1.0, rivalMul: 1.0 },
     haze: { key: 'haze', labelKey: 'wx.haze', haze: 0.36, turbulence: 0.45, rain: 0, dusk: 0.08, storm: 0, thermalMul: 0.85, rivalMul: 1.0 },
     dusk: { key: 'dusk', labelKey: 'wx.dusk', haze: 0.18, turbulence: 0.16, rain: 0, dusk: 1, storm: 0, thermalMul: 0.6, rivalMul: 1.0 },
-    storm: { key: 'storm', labelKey: 'wx.storm', haze: 0.68, turbulence: 1.0, rain: 1, dusk: 0.22, storm: 1, thermalMul: 0.4, rivalMul: 1.04 }
+    storm: { key: 'storm', labelKey: 'wx.storm', haze: 0.68, turbulence: 1.0, rain: 1, dusk: 0.22, storm: 1, thermalMul: 0.4, rivalMul: 1.04 },
+    night: { key: 'night', labelKey: 'wx.night', haze: 0.14, turbulence: 0.32, rain: 0, dusk: 1, storm: 0, thermalMul: 0.45, rivalMul: 1.03, night: 1 }
   };
   EW.TYPE_KEY = { rings: 't.rings', mail: 't.mail', splash: 't.splash', thermal: 't.thermal', slalom: 't.slalom', photo: 't.photo', race: 't.race', storm: 't.storm' };
 
@@ -36,14 +37,15 @@
     [9, 'race', 6, 0, 2, 1100, 3, 170, 10, 'haze', 0.2, 36.5],
     [10, 'thermal', 4, 0, 2, 980, 3, 100, 6, 'golden', 0, 0, 0.95],
     [11, 'slalom', 5, 0, 3, 1050, 3, 140, 10, 'dusk', 0.2],
-    [12, 'race', 8, 0, 4, 1800, 3, 220, 15, 'storm', 0.3, 37]
+    [12, 'race', 8, 0, 4, 1800, 3, 220, 15, 'dusk', 0.3, 37]
   ];
   EW.Contracts = DEFS.map(function (d) {
     var sd = W.docks[d[3]], ed = W.docks[d[4]], dm = riverDist(sd.lane.z0, ed.lane.aimZ);
     return {
       id: d[0], type: d[1], n: d[2], start: d[3], end: d[4], pay: d[5], diff: d[6], windFrom: d[7], windKt: d[8], weather: d[9],
       cargo: d[10], rivalSpeed: d[11], thermalMul: d[12], nameKey: 'c' + d[0] + '.name', descKey: 'c' + d[0] + '.desc', typeKey: EW.TYPE_KEY[d[1]],
-      startDock: sd, endDock: ed, distM: dm, distKm: Math.round(dm / 10) / 100, par: Math.round(dm / 36 + 18)
+      startDock: sd, endDock: ed, distM: dm, distKm: Math.round(dm / 10) / 100, par: Math.round(dm / 36 + 18),
+      nightReturn: d[0] === 12
     };
   });
   EW.contract = function (id) { return EW.Contracts[(id | 0) - 1]; };
@@ -56,10 +58,42 @@
   EW.REFIT_KEYS = ['tanks', 'engine', 'floats', 'lamps', 'vario'];
   EW.GRADE_BONUS = { S: 180, A: 115, B: 70, C: 32, D: 10, F: 0 };
 
+  /* ---------- v3: tiered hangar upgrades, achievements, radio & festival ---------- */
+  EW.UPGRADE_KEYS = ['engine', 'floats', 'paint'];
+  EW.UPGRADE_COST = { engine: [240, 520, 900], floats: [200, 460, 820], paint: [180, 380, 680] };
+  EW.ACHIEVEMENTS = {
+    first_flight: { nameKey: 'ach.firstFlight', icon: '✦' },
+    hot_streak: { nameKey: 'ach.hotStreak', icon: '◈' },
+    festival_ring: { nameKey: 'ach.festival', icon: '✹' },
+    postcard: { nameKey: 'ach.postcard', icon: '▣' },
+    night_return: { nameKey: 'ach.nightReturn', icon: '☾' },
+    s_splash: { nameKey: 'ach.sSplash', icon: '❖' }
+  };
+  EW.RADIO = [
+    { id: 1, titleKey: 'radio.ch1.title', lines: ['radio.ch1.l1', 'radio.ch1.l2', 'radio.ch1.l3'] },
+    { id: 2, titleKey: 'radio.ch2.title', lines: ['radio.ch2.l1', 'radio.ch2.l2', 'radio.ch2.l3'] },
+    { id: 3, titleKey: 'radio.ch3.title', lines: ['radio.ch3.l1', 'radio.ch3.l2', 'radio.ch3.l3'] },
+    { id: 4, titleKey: 'radio.ch4.title', lines: ['radio.ch4.l1', 'radio.ch4.l2', 'radio.ch4.l3'] },
+    { id: 5, titleKey: 'radio.ch5.title', lines: ['radio.ch5.l1', 'radio.ch5.l2', 'radio.ch5.l3'] }
+  ];
+  EW.radioChapterFor = function (contractId) {
+    var n = contractId <= 3 ? 1 : contractId <= 6 ? 2 : contractId <= 9 ? 3 : contractId <= 11 ? 4 : 5;
+    return EW.RADIO[n - 1];
+  };
+  EW.isFestivalDay = function () {
+    var d = new Date(), s = new Date(d.getFullYear(), 0, 0);
+    var day = Math.floor((d - s) / 86400000);
+    return day % 2 === 0;
+  };
+  EW.festivalInfo = function () {
+    var active = EW.isFestivalDay();
+    return { active: active, titleKey: 'festival.title', badgeKey: 'festival.badge', ringBonus: 90 };
+  };
+
   /* ---------- save game (localStorage, fully guarded) ---------- */
   function defaultSave() {
     return {
-      money: 0, completed: {}, refits: { tanks: 0, engine: 0, floats: 0, lamps: 0, vario: 0 }, livery: 'sunset', liveries: ['sunset'],
+      money: 0, completed: {}, refits: { tanks: 0, engine: 0, floats: 0, lamps: 0, vario: 0 }, upgrades: { engine: 0, floats: 0, paint: 0 }, achievements: {}, livery: 'sunset', liveries: ['sunset'],
       damage: 0, fuelLoad: 0.75, feats: {}, settings: { difficulty: 'standard', hudScale: 1, volume: 0.7, mute: false, invertPitch: false, lang: 'en' },
       selected: 0, totalFlights: 0, daily: { date: '', id: 0, done: false }, log: []
     };
@@ -76,6 +110,8 @@
             for (var k in def) if (o[k] !== undefined) def[k] = o[k];
             for (var sk in o.settings || {}) def.settings[sk] = o.settings[sk];
             for (var rk in o.refits || {}) def.refits[rk] = o.refits[rk];
+            for (var uk in o.upgrades || {}) def.upgrades[uk] = Math.max(0, Math.min(3, o.upgrades[uk] | 0));
+            if (!def.achievements || typeof def.achievements !== 'object') def.achievements = {};
             if (!Array.isArray(def.liveries)) def.liveries = ['sunset'];
             if (def.liveries.indexOf('sunset') < 0) def.liveries.unshift('sunset');
           }
@@ -110,11 +146,25 @@
       if (d.money < c) return 'poor';
       d.money -= c; d.liveries.push(k); d.livery = k; this.save(); return 'ok';
     },
+    buyUpgrade: function (k) {
+      var d = this.d, costs = EW.UPGRADE_COST[k], lv = d.upgrades[k] | 0;
+      if (!costs) return 'max';
+      if (lv >= 3) return 'max';
+      var c = costs[lv];
+      if (d.money < c) return 'poor';
+      d.money -= c; d.upgrades[k] = lv + 1; this.save(); return 'ok';
+    },
+    unlock: function (id) {
+      var d = this.d, a = d.achievements || (d.achievements = {});
+      if (a[id]) return false;
+      a[id] = 1; this.save(); return true;
+    },
     setSetting: function (k, v) { this.d.settings[k] = v; this.save(); },
     mods: function (cargo) {
-      var d = this.d, r = d.refits;
+      var d = this.d, r = d.refits, u = d.upgrades || {};
       return {
-        thrust: 1 + 0.18 * r.engine, tankMul: 1 + 0.45 * r.tanks, floatsMul: 1 + 0.3 * r.floats, lampsMul: 1 + 0.2 * r.lamps, varioMul: 1 + 0.25 * r.vario,
+        thrust: 1 + 0.18 * r.engine + 0.10 * (u.engine || 0), tankMul: 1 + 0.45 * r.tanks, floatsMul: 1 + 0.3 * r.floats + 0.12 * (u.floats || 0),
+        lampsMul: 1 + 0.2 * r.lamps, varioMul: 1 + 0.25 * r.vario, dragMul: 1 - 0.05 * (u.paint || 0),
         fuelLoad: d.fuelLoad, cargo: cargo || 0, damage: d.damage, difficulty: d.settings.difficulty, invert: !!d.settings.invertPitch
       };
     },
@@ -220,6 +270,11 @@
     this.causeKey = null; this.report = null; this.rival = null; this.rivalWin = false; this.planeHdg = 0;
     this.daily = !!opts.daily;
     this.photoMoments = this._buildPhotoMoments();
+    this.festival = opts.festival === true || EW.isFestivalDay() || c.id === 5 || c.id === 11;
+    this.bonusRings = this.festival ? this._buildBonusRings() : [];
+    this.nightReturn = !!c.nightReturn;
+    this.radio = EW.radioChapterFor(c.id); this.radioIdx = 0; this.radioLine = null;
+    this.radioTimes = [2.2, 9.5, 17.5];
     this.squallT = 18 + (c.id % 4) * 1.5 - (this.weather.storm ? 4 : 0);
     this.squallWarn = false; this.squallActive = false; this.squallX = 0; this.squallZ = 0; this.squallVy = 0; this.squallN = 0;
     this.tauntKey = null; this.tauntT = 0; this.tauntIdx = 0; this.tauntCool = 4.5;
@@ -240,6 +295,25 @@
     if (!out.length) { var mz = (z0 + z1) / 2; out.push({ key: 'pm.sunset', x: W.riverX(mz), y: 24, z: mz, r: 70, bonus: 80, taken: false }); }
     return out;
   };
+  Sortie.prototype._buildBonusRings = function () {
+    var zA = this.startDock.z + 170, zB = this.endDock.z - 210, out = [], fr = [0.3, 0.68], i;
+    if (zB - zA < 180) { zA = Math.min(this.startDock.z, this.endDock.z) + 100; zB = Math.max(this.startDock.z, this.endDock.z) - 100; }
+    for (i = 0; i < fr.length; i++) {
+      var z = zA + (zB - zA) * fr[i], w = W.riverHalf(z), off = (i % 2 ? -1 : 1) * w * 0.42;
+      out.push({ i: i, type: 'festival', _bonus: true, x: W.riverX(z) + off, y: 23 + i * 6, z: z, nx: 0, nz: 1, ux: 1, uz: 0, R: 9.5, capR: 11.5, taken: false, bonus: 90 });
+    }
+    return out;
+  };
+  Sortie.prototype.currentWeather = function () {
+    return this.nightReturn && this.phase === 'landing' ? EW.WEATHER.night : this.weather;
+  };
+  Sortie.prototype.unlock = function (id) {
+    var def = EW.ACHIEVEMENTS[id];
+    if (!def || this._staged) return false;
+    if (!EW.Save.unlock(id)) return false;
+    this.addEvent('good', 'ach.toast', { name: EW.t(def.nameKey) });
+    return true;
+  };
   Sortie.prototype.nearMoment = function (fl) {
     var ms = this.photoMoments || [];
     for (var i = 0; i < ms.length; i++) {
@@ -255,6 +329,7 @@
     if (!m) return null;
     m.taken = true; this.bonusCash += m.bonus;
     this.addEvent('good', 'ev.photoBonus', { b: m.bonus, name: EW.t(m.key) });
+    this.unlock('postcard');
     return m;
   };
   Sortie.prototype.addEvent = function (kind, key, vars, silent) {
@@ -290,14 +365,17 @@
       g.quality = EW.clamp(1 - d / g.capR, 0, 1);
       if (g.type === 'thermal') { bonus = 60; this.addEvent('good', 'ev.thermal', { b: 60 }); }
       else if (g.type === 'photo') { bonus = 50; this.photoHits++; this.addEvent('good', 'ev.photo', { b: 50 }); }
-      else { this.streak++; if (this.streak > this.maxStreak) this.maxStreak = this.streak; this.mult = 1 + Math.min(this.streak, 6) * 0.1; this.addEvent('good', 'ev.ring', { n: g.i + 1, t: this.totalGates, m: this.mult.toFixed(1) }); }
+      else { this.streak++; if (this.streak > this.maxStreak) this.maxStreak = this.streak; this.mult = 1 + Math.min(this.streak, 6) * 0.1; this.addEvent('good', 'ev.ring', { n: g.i + 1, t: this.totalGates, m: this.mult.toFixed(1) }); if (this.streak >= 3) this.unlock('hot_streak'); }
     } else {
       k = g.type === 'photo' || g.type === 'thermal' ? 'ev.ringMiss' : 'ev.ringMiss';
       this.addEvent('bad', k, {});
     }
     g.result = hit ? 'hit' : 'miss';
     if (hit) { this.hits++; this.bonusCash += bonus; g.bonus = bonus; } else { this.missed++; this.streak = 0; this.mult = 1; }
-    if (++this.gateIdx >= this.totalGates) this.phase = 'landing';
+    if (++this.gateIdx >= this.totalGates) {
+      this.phase = 'landing';
+      if (this.nightReturn) this.addEvent('good', 'ev.nightReturn', { dock: EW.t(this.endDock.nameKey) });
+    }
   };
   Sortie.prototype.dropMail = function (fl) {
     var g = this.activeGate();
@@ -331,6 +409,8 @@
     };
     this.status = 'rollout'; this.rolloutT = 0;
     this.addEvent(g === 'S' || g === 'A' ? 'good' : 'info', 'ev.touchdown', { g: g, b: bonus });
+    if (g === 'S') this.unlock('s_splash');
+    if (this.nightReturn) this.unlock('night_return');
   };
   Sortie.prototype._doCrash = function (info) {
     if (this.status === 'done' || this.status === 'crashed') return;
@@ -415,7 +495,7 @@
     if (evts) {
       for (i = 0; i < evts.length; i++) {
         ev = evts[i]; type = ev[0]; data = ev[1];
-        if (type === 'liftoff' && this.status === 'flying') this.addEvent('good', 'ev.liftoff', {});
+        if (type === 'liftoff' && this.status === 'flying') { this.addEvent('good', 'ev.liftoff', {}); this.unlock('first_flight'); }
         else if (type === 'touchdown') this._doLanding(data);
         else if (type === 'crash') this._doCrash(data);
         else if (type === 'fuelLow') this.addEvent('bad', 'ev.fuelLow', { dock: EW.t(W.nearestDock(fl.x, fl.z).nameKey) });
@@ -459,6 +539,26 @@
           else key = 'taunt.close';
           this.tauntKey = key; this.tauntT = 6; this.tauntIdx++;
           this.addEvent('info', key, {});
+        }
+      }
+    }
+    if (this.status === 'flying') {
+      if (this.radio && this.radioIdx < this.radio.lines.length && this.timer >= (this.radioTimes[this.radioIdx] || 999)) {
+        var rline = this.radio.lines[this.radioIdx];
+        this.radioLine = { key: rline, n: this.radioIdx + 1, total: this.radio.lines.length, t: 7.5 };
+        this.addEvent('info', 'ev.radio', { n: this.radioIdx + 1, line: EW.t(rline) }, true);
+        this.radioIdx++;
+      }
+      if (this.radioLine) { this.radioLine.t -= dt; if (this.radioLine.t <= 0) this.radioLine = null; }
+      if (this.bonusRings && this.bonusRings.length) {
+        for (i = 0; i < this.bonusRings.length; i++) {
+          var br = this.bonusRings[i]; if (br.taken) continue;
+          var bdx = fl.x - br.x, bdy = fl.y + 3 - br.y, bdz = fl.z - br.z;
+          if (bdx * bdx + bdy * bdy + bdz * bdz < br.capR * br.capR) {
+            br.taken = true; this.bonusCash += br.bonus;
+            this.addEvent('good', 'ev.festivalRing', { b: br.bonus });
+            this.unlock('festival_ring');
+          }
         }
       }
     }
@@ -528,7 +628,9 @@
       rival: this.rival ? { win: this.rivalWin, finishTime: this.rival.finishTime, time: this.timer } : null, engineOffLift: fl ? fl.engOffLift : 0,
       damageAfter: cause ? 100 : (fl ? EW.clamp(fl.damage, 0, 100) : 0), fuelLeft: fl ? fl.fuel : 0, maxAlt: 0, maxSpd: 0, date: dateStr, demo: !!opts.demo,
       startZ: this.startZ, endZ: this.endZ, endDockId: this.endDock.id, startDockId: this.startDock.id, windKt: c.windKt, windFrom: c.windFrom,
-      weatherKey: this.weather.labelKey, distKm: c.distKm, daily: !!this.daily, dailyBonus: dailyBonus, medal: 0,
+      weatherKey: (this.nightReturn && this.phase === 'landing' ? EW.WEATHER.night.labelKey : this.weather.labelKey), distKm: c.distKm, daily: !!this.daily, dailyBonus: dailyBonus, medal: 0,
+      festival: !!this.festival, nightReturn: !!this.nightReturn, festivalRings: (this.bonusRings || []).filter(function (r) { return r.taken; }).length,
+      radio: this.radio ? { id: this.radio.id, titleKey: this.radio.titleKey, lines: this.radio.lines.slice() } : null,
       photoMoments: (this.photoMoments || []).map(function (m) { return { key: m.key, taken: m.taken }; })
     };
     for (i = 0; i < this.samples.length; i++) {
@@ -577,6 +679,7 @@
     };
     var rep = s.finish({ engOffLift: 0, fuel: 17.5, damage: 6 }, null, { demo: true });
     rep.next = [2, 6];
+    rep.logEntry = { date: rep.date, contractId: c.id, nameKey: c.nameKey, grade: rep.grade, pay: rep.totalPay, time: rep.time, medal: rep.medal, daily: false, ok: true };
     return rep;
   };
 })();

@@ -53,16 +53,16 @@ const EMBERWING = {
   controls: 'Enter start · W/↑ throttle + climb · S/↓ throttle down · A/D bank & turn · Q/E rudder · Shift/Ctrl fine throttle · Space takeoff assist / air brake · F flaps · B water brake · G drop mail · C camera · M map · P photo · L language · Tab board · H hangar · J logbook · O settings · Esc pause',
   sourceLayout: [
     'game/index.html — page shell, canvas stage and interface CSS',
-    'game/src/i18n.js — English / Chinese string table',
+    'game/src/i18n.js — English / Chinese string table (contracts, festival, radio, upgrades, achievements)',
     'game/src/world.js — seeded canyon terrain, river, docks and landmarks',
     'game/src/plane-model.js — procedural seaplane geometry, liveries and palettes',
     'game/src/flight-model.js — flight, fuel, engine, damage and water physics',
-    'game/src/missions.js — contracts, sortie state machine, scoring, feats and save',
+    'game/src/missions.js — contracts, sortie state machine, festival rings, night return, radio, upgrades, feats, achievements and save',
     'game/src/audio.js — Web Audio engine, wind, water and UI synthesis',
-    'game/src/renderer.js — software-3D scene renderer, sky, water and particles',
+    'game/src/renderer.js — software-3D scene renderer, festival bunting/parade, lantern docks, sky, water and particles',
     'game/src/hud.js — in-flight instruments, map, minimap and prompts',
-    'game/src/ui.js — title, contract board, hangar, logbook, settings, pause and debrief',
-    'game/src/main.js — boot, input, game loop, staged shots and self-test',
+    'game/src/ui.js — title, contract board, tiered upgrade hangar, logbook, settings, pause and logbook/radio debrief',
+    'game/src/main.js — boot, input, game loop, staged shots (title/hangar/flight/landing/debrief) and self-test',
   ],
 };
 

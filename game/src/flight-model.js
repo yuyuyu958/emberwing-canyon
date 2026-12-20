@@ -14,7 +14,8 @@
     mods = mods || {};
     this.mods = {
       thrust: mods.thrust || 1, tankMul: mods.tankMul || 1, floatsMul: mods.floatsMul || 1,
-      lampsMul: mods.lampsMul || 1, varioMul: mods.varioMul || 1, fuelLoad: mods.fuelLoad === undefined ? 0.75 : mods.fuelLoad,
+      lampsMul: mods.lampsMul || 1, varioMul: mods.varioMul || 1, dragMul: mods.dragMul === undefined ? 1 : mods.dragMul,
+      fuelLoad: mods.fuelLoad === undefined ? 0.75 : mods.fuelLoad,
       cargo: mods.cargo || 0, damage: mods.damage || 0, difficulty: mods.difficulty || 'standard', invert: !!mods.invert
     };
     this.events = [];
@@ -160,7 +161,7 @@
       var turn = (G / Math.max(s.v, 17)) * Math.tan(s.roll) * 0.86;
       s.yaw += (turn + yawCmd * 0.42 * EW.clamp(0.5 + s.v / 60, 0.5, 1)) * dt;
 
-      var dragK = 0.00235 + s.flaps * 0.0021 + (inp.airbrake ? 0.0105 : 0) + s.damage * 0.00003 + (m.cargo || 0) * 0.0004;
+      var dragK = (0.00235 + s.flaps * 0.0021 + (inp.airbrake ? 0.0105 : 0) + s.damage * 0.00003 + (m.cargo || 0) * 0.0004) * m.dragMul;
       var drag = dragK * s.v * s.v;
       var dv = thrustAccel - drag - G * Math.sin(s.pitch);
       s.v = Math.max(0, s.v + dv * dt);

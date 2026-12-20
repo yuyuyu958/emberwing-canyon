@@ -49,6 +49,7 @@
         '<div><div class="c-name">' + t(c.nameKey) + '</div><div class="c-sub">' + contractSub(c) + ' · ' + t(EW.WEATHER[c.weather].labelKey) + (comp && comp.medals ? ' · <span class="medal m' + comp.medals + '">' + medalSym(comp.medals) + '</span>' : '') + '</div></div>' +
         '<div class="c-pay"><b>$' + c.pay + '</b>' + stars(c.diff) + '</div></div>';
     }).join('');
+    var fi = EW.festivalInfo();
     $('s-title').innerHTML =
       '<div class="frame">' +
       '<div class="hero-title"><div class="eyebrow">' + t('title.eyebrow') + '</div>' +
@@ -58,6 +59,7 @@
       '<aside class="board-panel">' +
       '<div class="bp-head"><div class="bp-title">' + t('title.board') + '</div><div class="bp-count">' + String(Save.completedCount()).padStart(2, '0') + ' / 12</div></div>' +
       '<div class="bp-career"><span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">$' + EW.fmtMoney(d.money) + '</span><span class="chip mint">✈ ' + Save.completedCount() + ' / 12</span></div>' +
+      (fi.active ? '<div class="bp-festival">✹ ' + t('festival.badge') + '</div>' : '') +
       '<div class="bp-daily click' + (di.done ? ' done' : '') + '" data-act="daily"><span class="d-tag">' + t('daily.tag') + '</span><span class="d-name">' + t(di.contract.nameKey) + '</span><span class="d-pay">' + (di.done ? t('daily.done') : t('daily.fly')) + '</span></div>' +
       '<div class="bp-rival">✦ ' + t('title.rival', { name: t(EW.contract(6).nameKey) }) + '</div>' +
       '<div class="bp-list">' + list + '</div>' +
@@ -81,14 +83,14 @@
       return '<div class="c-card click' + (idx === sel ? ' sel' : '') + (locked ? ' locked' : '') + (comp ? ' done' : '') + '" data-act="select" data-i="' + idx + '">' +
         '<div class="c-top"><span class="c-idx">CONTRACT ' + String(c.id).padStart(2, '0') + '</span><span class="c-type ' + c.type + '">' + t(c.typeKey) + '</span></div>' +
         '<div class="c-title">' + t(c.nameKey) + '</div><div class="c-desc">' + t(c.descKey) + '</div>' +
-        '<div class="c-stats"><span>' + t('board.km', { d: c.distKm.toFixed(2) }) + '</span><span>' + t('board.par', { t: EW.fmtTime(c.par) }) + '</span><span>' + t('board.wind', { d: dirName(c.windFrom), s: c.windKt }) + '</span><span>' + t(EW.WEATHER[c.weather].labelKey) + '</span></div>' +
+        '<div class="c-stats"><span>' + t('board.km', { d: c.distKm.toFixed(2) }) + '</span><span>' + t('board.par', { t: EW.fmtTime(c.par) }) + '</span><span>' + t('board.wind', { d: dirName(c.windFrom), s: c.windKt }) + '</span><span>' + t(EW.WEATHER[c.weather].labelKey) + '</span>' + (c.nightReturn ? '<span>☾ ' + t('wx.night') + '</span>' : '') + '</div>' +
         '<div class="c-foot"><b>$' + c.pay + '</b>' + stars(c.diff) + (comp && comp.medals ? medalTag(comp.medals) : '') + statusBadge(c, idx) + '</div></div>';
     }).join('');
     var locked = !Save.isUnlocked(sel);
     $('s-board').innerHTML =
       '<div class="frame"><div class="sh-head"><div><div class="sh-title">' + t('board.title').split(' ')[0] + ' <em>' + (t('board.title').split(' ')[1] || '') + '</em></div>' +
       '<div class="sh-sub">' + t('board.sub', { done: Save.completedCount(), rank: t(Save.rankKey()), money: EW.fmtMoney(d.money) }) + '</div></div>' +
-      '<div class="sh-right"><button class="btn ghost sm daily-btn" data-act="daily">' + t('daily.tag') + ' · ' + t(di.contract.nameKey) + ' · ' + (di.done ? t('daily.done') : '+' + Math.round((di.bonus - 1) * 100) + '%') + '</button><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('board.back') + '</button></div></div>' +
+      '<div class="sh-right">' + (EW.festivalInfo().active ? '<span class="chip amber">✹ ' + t('festival.badge') + '</span>' : '') + '<button class="btn ghost sm daily-btn" data-act="daily">' + t('daily.tag') + ' · ' + t(di.contract.nameKey) + ' · ' + (di.done ? t('daily.done') : '+' + Math.round((di.bonus - 1) * 100) + '%') + '</button><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('board.back') + '</button></div></div>' +
       '<div class="c-grid">' + cards + '</div>' +
       '<div class="board-foot"><div class="board-detail"><b>' + t(c0.nameKey) + '</b> — ' + t(c0.descKey) + ' ' +
       '<span class="muted">(' + t('board.km', { d: c0.distKm.toFixed(2) }) + ' · ' + t('board.par', { t: EW.fmtTime(c0.par) }) + ' · ' + t('board.wind', { d: dirName(c0.windFrom), s: c0.windKt }) + ' · ' + t(EW.WEATHER[c0.weather].labelKey) + ')</span></div>' +
@@ -101,6 +103,26 @@
      ====================================================================== */
   function renderHangar() {
     var d = Save.d, i;
+    var upgrades = EW.UPGRADE_KEYS.map(function (k) {
+      var lv = EW.clamp(d.upgrades[k] | 0, 0, 3), costs = EW.UPGRADE_COST[k], max = lv >= 3, cost = costs[Math.min(lv, 2)];
+      var pips = '';
+      for (var q = 0; q < 3; q++) pips += '<i class="' + (q < lv ? 'on' : '') + '"></i>';
+      var ic = ({ engine: '⚙', floats: '⛵', paint: '✦' })[k] || '✦';
+      var btn = max ? '<button class="btn ghost sm" disabled>' + t('upgrade.max') + '</button>'
+        : '<button class="btn sm" data-act="upgrade" data-k="' + k + '">' + t('upgrade.buy', { c: cost }) + '</button>';
+      return '<div class="upg k-' + k + '"><div class="uic">' + ic + '</div><div class="ubody"><div class="unm">' + t('upgrade.' + k + '.name') +
+        '<span class="utier">' + t('upgrade.tier', { n: lv }) + '</span><span class="pips">' + pips + '</span></div><div class="uds">' + t('upgrade.' + k + '.desc') + '</div></div>' + btn + '</div>';
+    }).join('');
+    var mods = Save.mods(0);
+    var bstats = [
+      ['upgrade.stat.thrust', (mods.thrust - 1) / 0.5, '×' + mods.thrust.toFixed(2)],
+      ['upgrade.stat.floats', (mods.floatsMul - 1) / 0.45, '×' + mods.floatsMul.toFixed(2)],
+      ['upgrade.stat.aero', (1 - mods.dragMul) / 0.15, '×' + mods.dragMul.toFixed(2)],
+      ['upgrade.stat.fuel', (mods.tankMul - 1) / 0.45, '×' + mods.tankMul.toFixed(2)]
+    ];
+    var buildHTML = bstats.map(function (bs) {
+      return '<div class="bstat"><label>' + t(bs[0]) + '</label><div class="bbar"><i style="width:' + Math.round(EW.clamp(bs[1], 0.06, 1) * 100) + '%"></i></div><b>' + bs[2] + '</b></div>';
+    }).join('');
     var refits = EW.REFIT_KEYS.map(function (k, idx) {
       var owned = !!d.refits[k], cost = EW.REFIT_COST[k], ic = ['⛽', '⚙', '⛵', '☀', '🌡'][idx] || '✦';
       var btn = owned ? '<button class="btn ghost sm" disabled>' + t('hangar.owned') + '</button>'
@@ -124,21 +146,24 @@
       return '<button class="' + (Math.abs(d.fuelLoad - f) < 0.02 ? 'on' : '') + '" data-act="fuel" data-v="' + f + '">' + Math.round(f * 100) + '%</button>';
     }).join('');
     var tankKg = Math.round(60 * (1 + 0.45 * d.refits.tanks) * d.fuelLoad);
+    var upTiers = (d.upgrades.engine || 0) + (d.upgrades.floats || 0) + (d.upgrades.paint || 0);
     $('s-hangar').innerHTML =
       '<div class="frame"><div class="sh-head"><div><div class="sh-title">' + t('hangar.title') + '</div><div class="sh-sub">' + t('hangar.sub') + '</div></div>' +
       '<div class="sh-right"><span class="chip amber">' + t('hangar.money', { m: EW.fmtMoney(d.money) }) + '</span><span class="chip mint">★ ' + t(Save.rankKey()) + '</span><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('hangar.back') + '</button></div></div>' +
       '<div class="two-col"><div class="stack">' +
-      '<div class="panel"><h3>' + t('hangar.refits') + '</h3>' + refits + '</div>' +
+      '<div class="panel up-panel"><h3>' + t('hangar.upgrades') + '<span class="up-count">' + upTiers + ' / 9</span></h3>' + upgrades + '</div>' +
+      '<div class="panel"><h3>' + t('hangar.build') + '<span class="up-count">' + t('hangar.money', { m: EW.fmtMoney(d.money) }) + '</span></h3><div class="build-grid">' + buildHTML + '</div></div>' +
       '<div class="panel"><h3>' + t('hangar.liveries') + '</h3><div class="livery-row">' + liveries + '</div></div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">' + Save.completedCount() + ' / 12 ' + t('board.titleBadge') + '</span><span class="chip mint">' + Object.keys(d.feats || {}).length + ' / ' + EW.FEATS.length + ' feats</span></div>' +
+      '<div style="font:600 11.5px/1.35 \'Segoe UI\',sans-serif;color:#ffe6c2">✈ ' + t('hangar.hint') + '</div></div>' +
       '</div><div class="stack">' +
-      '<div class="panel"><h3>' + t('hangar.repair') + '</h3><div style="display:flex;justify-content:space-between;align-items:center"><div style="font:700 15px \'Segoe UI\',sans-serif;color:#fff2dd">' + t('hangar.sound') + ' · ' + (100 - dmg) + '%</div>' + repBtn + '</div>' +
-      '<div class="meter"><i style="width:' + (100 - dmg) + '%"></i></div><div class="ds" style="font:600 12px/1.35 \'Segoe UI\',sans-serif;color:#ebcfa9">' + t('hangar.dmgTxt', { d: dmg }) + '</div></div>' +
+      '<div class="panel"><h3>' + t('hangar.refits') + '</h3><div class="refit-grid">' + refits + '</div></div>' +
+      '<div class="panel"><h3>' + t('hangar.repair') + '</h3><div style="display:flex;justify-content:space-between;align-items:center"><div style="font:700 14px \'Segoe UI\',sans-serif;color:#fff2dd">' + t('hangar.sound') + ' · ' + (100 - dmg) + '%</div>' + repBtn + '</div>' +
+      '<div class="meter"><i style="width:' + (100 - dmg) + '%"></i></div><div class="ds" style="font:600 11px/1.3 \'Segoe UI\',sans-serif;color:#ebcfa9">' + t('hangar.dmgTxt', { d: dmg }) + '</div></div>' +
       '<div class="panel"><h3>' + t('hangar.fuel') + '</h3><div class="seg">' + fuelBtns + '</div>' +
-      '<div style="margin-top:8px;font:800 14px \'Segoe UI\',sans-serif;color:#ffd27a">' + t('hangar.fuelL', { p: Math.round(d.fuelLoad * 100), kg: tankKg }) + '</div>' +
-      '<div class="ds" style="font:600 12px/1.35 \'Segoe UI\',sans-serif;color:#ebcfa9;margin-top:4px">' + t('hangar.fuelNote') + '</div></div>' +
-      '<div class="panel"><h3>' + t('hangar.career') + '</h3><div style="display:flex;gap:6px;flex-wrap:wrap">' +
-      '<span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">' + Save.completedCount() + ' / 12 ' + t('board.titleBadge') + '</span><span class="chip mint">' + Object.keys(d.feats || {}).length + ' / ' + EW.FEATS.length + ' feats</span></div></div>' +
-      '<div class="panel" style="flex:1;display:flex;align-items:center"><div style="font:600 13.5px/1.5 \'Segoe UI\',sans-serif;color:#ffe6c2">✈ ' + t('hangar.hint') + '</div></div>' +
+      '<div style="margin-top:6px;font:800 13.5px \'Segoe UI\',sans-serif;color:#ffd27a">' + t('hangar.fuelL', { p: Math.round(d.fuelLoad * 100), kg: tankKg }) + '</div>' +
+      '<div class="ds" style="font:600 11px/1.3 \'Segoe UI\',sans-serif;color:#ebcfa9;margin-top:3px">' + t('hangar.fuelNote') + '</div></div>' +
       '</div></div></div>';
   }
 
@@ -271,6 +296,18 @@
       try { str = T(e.key, e.vars); } catch (er) { str = e.key; }
       return '<div class="ev' + (e.kind === 'bad' ? ' bad' : '') + '"><time>' + EW.fmtTime(e.t) + '</time><span>' + str + '</span></div>';
     }).join('') : '<div class="ev"><time>00:00</time><span>—</span></div>';
+    // --- logbook entry & radio chapter ---
+    var le = rep.logEntry || (Save.d.log && Save.d.log[0]);
+    var logHTML = le ? '<div class="lb-mini"><div class="lm-top"><span class="lb-date">' + le.date + '</span>' +
+      (le.medal ? '<span class="medal m' + le.medal + '">' + medalSym(le.medal) + ' ' + t('medal.' + le.medal) + '</span>' : '<span class="medal m0">·</span>') + '</div>' +
+      '<div class="lm-name">' + t(le.nameKey || ('c' + le.contractId + '.name')) + (le.daily ? ' <em>' + t('lb.dailyTag') + '</em>' : '') + '</div>' +
+      '<div class="lm-stats"><b>' + le.grade + '</b><span>$' + EW.fmtMoney(le.pay) + '</span><span>' + EW.fmtTime(le.time) + '</span></div></div>'
+      : '<div class="lb-empty">' + t('lb.none') + '</div>';
+    var rc = rep.radio || EW.radioChapterFor(rep.contractId);
+    var radioHTML = rc ? '<div class="radio-mini"><div class="rm-title">' + t(rc.titleKey) + '</div>' +
+      rc.lines.slice(0, 2).map(function (k) { return '<div class="rm-line">' + t(k) + '</div>'; }).join('') + '</div>' : '';
+    var logCard = '<div class="rcard"><h3>' + t('db.logbook') + '<span>' + t(Save.rankKey()) + '</span></h3><div class="log-mini-wrap">' + logHTML + '</div>' +
+      '<h3 style="margin-top:7px">' + t('db.radio') + '<span>#' + (rc ? rc.id : 1) + '</span></h3>' + radioHTML + '</div>';
     // --- next sorties ---
     var nextIds = rep.next || [];
     var nextHTML = nextIds.length ? nextIds.map(function (id) {
@@ -287,9 +324,10 @@
       '<div class="rcard"><h3>' + t('db.route') + '<span>' + t(rep.weatherKey) + ' · ' + rep.windKt + ' kt</span></h3><canvas id="rb-map" style="width:428px;height:234px"></canvas></div>' +
       gradeCard + payCard + '</div>' +
       '<div class="rb-grid2">' +
-      '<div class="rcard"><h3>' + t('db.profile') + '<span>' + t('db.profileSub') + '</span></h3><canvas id="rb-graph" style="width:428px;height:166px"></canvas></div>' +
+      '<div class="rcard"><h3>' + t('db.profile') + '<span>' + t('db.profileSub') + '</span></h3><canvas id="rb-graph" style="width:380px;height:166px"></canvas></div>' +
       '<div class="rcard"><h3>' + t('db.feats') + '<span>' + (rep.feats ? rep.feats.length : 0) + '</span></h3><div class="feat-list">' + feats + '</div></div>' +
-      '<div class="rcard"><h3>' + t('db.events') + '<span>' + (rep.engineOffLift > 1 ? t('db.engOff', { s: Math.round(rep.engineOffLift) }) : '') + '</span></h3><div class="ev-list">' + evs + '</div></div></div>' +
+      '<div class="rcard"><h3>' + t('db.events') + '<span>' + (rep.engineOffLift > 1 ? t('db.engOff', { s: Math.round(rep.engineOffLift) }) : '') + '</span></h3><div class="ev-list">' + evs + '</div></div>' +
+      logCard + '</div>' +
       '<div class="rb-grid3"><div class="rcard" style="padding:7px 10px;display:flex;gap:8px;align-items:stretch"><div style="writing-mode:vertical-rl;transform:rotate(180deg);font:800 10px \'Segoe UI\',sans-serif;letter-spacing:.16em;color:#ffcf8a;text-align:center;padding:2px 0">' + t('db.next') + '</div><div class="rb-next">' + nextHTML + '</div></div>' +
       '<div class="rb-actions">' + nextBtn + '<button class="btn ghost" data-act="retry">' + t('db.retry') + '</button><button class="btn ghost" data-act="screen" data-s="hangar">' + t('db.hangar') + '</button><button class="btn ghost" data-act="screen" data-s="board">' + t('db.board') + '</button></div></div>' +
       '</div>';
@@ -390,7 +428,7 @@
   /* ---------- debrief altitude & speed graph ---------- */
   function drawReportGraph(cv, rep) {
     if (!cv) return;
-    var w = 428, h = 166, d = 2;
+    var w = 380, h = 166, d = 2;
     cv.width = w * d; cv.height = h * d;
     var ctx = cv.getContext('2d'); ctx.scale(d, d);
     var bg = ctx.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0a2f3e'); bg.addColorStop(1, '#061c27');
@@ -472,7 +510,7 @@
     el.textContent = text;
     host.appendChild(el);
     while (host.children.length > 3) host.removeChild(host.firstChild);
-    window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2400);
+    window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, kind === 'ach' ? 4200 : 2400);
   };
 
   function applyAction(act, el) {
@@ -484,6 +522,10 @@
       case 'daily': app.startDaily(); break;
       case 'fly': app.startContract(parseInt(el.getAttribute('data-i'), 10) || 0); break;
       case 'screen': app.openScreen(el.getAttribute('data-s')); break;
+      case 'upgrade':
+        res = Save.buyUpgrade(el.getAttribute('data-k'));
+        UI.toast(res === 'ok' ? t('upgrade.bought') : res === 'poor' ? t('hangar.noMoney') : t('upgrade.max'), res === 'ok' ? 'good' : 'bad');
+        app.applySettings(); show('hangar'); break;
       case 'refit':
         res = Save.buyRefit(el.getAttribute('data-k'));
         UI.toast(res === 'ok' ? t('hangar.bought') : res === 'poor' ? t('hangar.noMoney') : t('hangar.max'), res === 'ok' ? 'good' : 'bad');
