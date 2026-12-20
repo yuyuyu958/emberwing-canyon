@@ -216,12 +216,21 @@
     return { x: W.riverX(t.z) + t.off, z: t.z, r: 31, base: 0, top: 165, str: t.str };
   });
 
-  W.flocks = [0, 1, 2, 3].map(function (i) {
-    var z = [-160, 360, 880, -700][i];
+  W.flocks = [0, 1, 2, 3, 4].map(function (i) {
+    var z = [-160, 360, 880, -700, 172][i];
     return {
-      cx: W.riverX(z) + [-60, 40, -30, 50][i], cz: z, cy: [58, 74, 62, 90][i],
-      r: 36 + i * 5, n: 6 + (i % 3), speed: (i % 2 ? -0.45 : 0.5), phase: i * 1.9
+      cx: W.riverX(z) + [-60, 40, -30, 50, -26][i], cz: z, cy: [58, 74, 62, 90, 38][i],
+      r: 36 + (i % 4) * 5, n: 6 + (i % 3), speed: (i % 2 ? -0.45 : 0.5), phase: i * 1.9
     };
+  });
+
+  /* riverside campfires: warm flickering beacons along the bank */
+  W.campfires = [
+    { z: 196, side: 1 }, { z: 118, side: -1 }, { z: -412, side: 1 }, { z: -84, side: -1 },
+    { z: 438, side: -1 }, { z: 612, side: 1 }, { z: -718, side: 1 }, { z: 938, side: -1 }
+  ].map(function (f, i) {
+    var x = W.riverX(f.z) + f.side * (W.riverHalf(f.z) + 7);
+    return { x: x, z: f.z, y: Math.max(0.6, W.terrainHeight(x, f.z)), side: f.side, ph: i * 1.73 };
   });
 
   /* ==========================================================================

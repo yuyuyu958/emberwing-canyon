@@ -50,7 +50,7 @@ const EMBERWING = {
   repo: 'yuyuyu958/emberwing-canyon',
   entrypoint: 'game/index.html',
   offline: true,
-  controls: 'Enter start · W/↑ throttle + climb · S/↓ throttle down · A/D bank & turn · Q/E rudder · Shift/Ctrl fine throttle · Space takeoff assist / air brake · F flaps · B water brake · G drop mail · C camera · M map · P photo · L language · Tab board · H hangar · O settings · Esc pause',
+  controls: 'Enter start · W/↑ throttle + climb · S/↓ throttle down · A/D bank & turn · Q/E rudder · Shift/Ctrl fine throttle · Space takeoff assist / air brake · F flaps · B water brake · G drop mail · C camera · M map · P photo · L language · Tab board · H hangar · J logbook · O settings · Esc pause',
   sourceLayout: [
     'game/index.html — page shell, canvas stage and interface CSS',
     'game/src/i18n.js — English / Chinese string table',
@@ -61,7 +61,7 @@ const EMBERWING = {
     'game/src/audio.js — Web Audio engine, wind, water and UI synthesis',
     'game/src/renderer.js — software-3D scene renderer, sky, water and particles',
     'game/src/hud.js — in-flight instruments, map, minimap and prompts',
-    'game/src/ui.js — title, contract board, hangar, settings, pause and debrief',
+    'game/src/ui.js — title, contract board, hangar, logbook, settings, pause and debrief',
     'game/src/main.js — boot, input, game loop, staged shots and self-test',
   ],
 };

@@ -29,6 +29,7 @@ Every pixel and every sound is generated at runtime by hand-written Canvas 2D an
 | Mouse drag | Look around |
 | `Tab` | Contract board |
 | `H` | Hangar |
+| `J` | Pilot logbook |
 | `O` | Settings |
 | `Esc` | Pause in flight / back in menus |
 | `↑` `↓` (menus) | Pick a contract on the board |
@@ -39,17 +40,21 @@ Holding **W** (or **↑**) alone is enough to throttle up and lift off from the 
 
 ## Features
 
-- **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times and three-star ratings.
-- **Career progression**: earn pay from contract fee, time bonus, splashdown grade, streak multiplier, feats and hidden objectives; unlock later contracts as you complete earlier ones and climb six pilot ranks.
-- **Splashdown grading**: glideslope, centerline, airspeed, sink rate and spray are scored into an S–D grade, shown on a full Flight Recorder debrief with route trace, altitude/speed profile, pay breakdown, feat unlocks and event timeline.
+- **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times, three-star ratings and **gold/silver/bronze medal tiers** per contract.
+- **Daily contract**: one deterministic contract each day pays a +50% bonus once, is surfaced on the title and board, and marks itself done in the save.
+- **Pilot logbook** (`J`): career summary, per-contract medal cabinet and a rolling flight log of recent sorties with grade, medal, pay and time.
+- **Squall events**: warned gust fronts cross the canyon with crosswind, vertical gusts and turbulence; HUD banners and toasts count down the warning and announce the all-clear.
+- **Photo bonus moments**: scenic landmark windows along each route reward pressing `P` in the right place with a cash bonus, HUD prompt, sparkle burst and debrief event.
+- **Career progression**: earn pay from contract fee, time bonus, splashdown grade, streak multiplier, daily bonus, feats and hidden objectives; unlock later contracts as you complete earlier ones and climb six pilot ranks.
+- **Splashdown grading**: glideslope, centerline, airspeed, sink rate and spray are scored into an S–D grade, shown on a full Flight Recorder debrief with route trace, altitude/speed profile, pay breakdown, medal, feat unlocks and event timeline.
 - **Five refits** in the hangar — long-range tanks, tuned engine, reinforced floats, dock lamps (lights the approach and widens the gate assist) and vario — plus **four liveries** (Sunset, Crimson, Teal, Storm).
 - **Ten feats** with cash bonuses (first sortie, streak, feather landing, thermal, giant ring, postcard, dust, slalom, collector, ace).
-- **Living canyon**: procedural low-poly mesas, river bends, docks, bridges, a balloon festival, flocks of birds, drifting dust and spray, water reflections and daylit fog — all regenerated from a seed.
-- **Rival pilot VESPER** races the same route beside you in a teal floatplane, with an on-screen gap meter.
+- **Living golden-hour canyon**: layered strata with warm rim light, distant mesas, sun glare and god rays, river reflections and sparkle, low mist bands, more birds, riverside campfires, drifting pollen, wingtip trail ribbons, glowing title rings and richer sky gradients — all regenerated from a seed.
+- **Rival pilot VESPER** races the same route beside you in a dark floatplane, with an on-screen gap meter and taunting radio lines triggered by the race situation.
 - **Flight model**: throttle/rpm, airspeed, lift, flaps, fuel burn, engine temperature and airframe wear, with damage that must be repaired in the hangar.
-- **Two languages** (English and 简体中文) toggled live with `L`, plus difficulty presets, HUD scale, volume, mute and invert-pitch settings.
-- **Auto-save** of career progress, refits, liveries, feats and settings to local storage.
-- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language and simulates a crash debrief, writing the result JSON into `#test-result`.
+- **Two languages** (English and 简体中文) toggled live with `L`, plus difficulty presets, HUD scale, volume, mute and invert-pitch settings; all new title, HUD, logbook and event strings are translated.
+- **Auto-save** of career progress, refits, liveries, feats, daily contract, logbook and settings to local storage.
+- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language, verifies the logbook/daily/photo-moment systems and simulates a crash debrief, writing the result JSON into `#test-result`.
 - **Staged screenshot scenes**: `?shot=title`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (add `&lang=zh` for Chinese).
 
 ## Screenshots
@@ -90,7 +95,7 @@ game/
     audio.js          Web Audio engine, wind, water and UI sound synthesis
     renderer.js       software-3D scene renderer, sky, water and particles
     hud.js            in-flight instrument panel, map, minimap and prompts
-    ui.js             title, contract board, hangar, settings, pause, debrief
+    ui.js             title, contract board, hangar, logbook, settings, pause, debrief
     main.js           boot, input, game loop, staged shots and self-test
 screenshots/          four 1280x720 JPEG captures
 shots.json            the ?shot= queries that produce the screenshots

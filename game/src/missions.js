@@ -61,7 +61,7 @@
     return {
       money: 0, completed: {}, refits: { tanks: 0, engine: 0, floats: 0, lamps: 0, vario: 0 }, livery: 'sunset', liveries: ['sunset'],
       damage: 0, fuelLoad: 0.75, feats: {}, settings: { difficulty: 'standard', hudScale: 1, volume: 0.7, mute: false, invertPitch: false, lang: 'en' },
-      selected: 0, totalFlights: 0
+      selected: 0, totalFlights: 0, daily: { date: '', id: 0, done: false }, log: []
     };
   }
   EW.Save = {
@@ -119,10 +119,14 @@
       };
     },
     complete: function (c, rep) {
-      var d = this.d, prev = d.completed[c.id];
-      d.completed[c.id] = { pay: Math.max(prev ? prev.pay : 0, rep.totalPay), grade: rep.grade !== 'F' ? rep.grade : (prev ? prev.grade : ''), time: prev ? Math.min(prev.time, rep.time) : rep.time };
+      var d = this.d, prev = d.completed[c.id], medal = rep.medal || EW.medalOf(rep);
+      d.completed[c.id] = { pay: Math.max(prev ? prev.pay : 0, rep.totalPay), grade: rep.grade !== 'F' ? rep.grade : (prev ? prev.grade : ''), time: prev ? Math.min(prev.time, rep.time) : rep.time, medals: Math.max(prev ? (prev.medals || 0) : 0, medal) };
       d.money += rep.totalPay; d.totalFlights = (d.totalFlights || 0) + 1;
       d.damage = rep.crash ? Math.min(100, Math.max(d.damage, 82)) : EW.clamp(d.damage + (rep.damageAfter || 0), 0, 100);
+      d.log = d.log || [];
+      d.log.unshift({ date: rep.date || EW.todayKey(), contractId: c.id, nameKey: c.nameKey, grade: rep.grade, pay: rep.totalPay, time: rep.time, medal: medal, daily: !!rep.daily, ok: !!rep.ok, cause: rep.cause || null });
+      if (d.log.length > 24) d.log.length = 24;
+      if (rep.daily && d.daily && d.daily.date === EW.todayKey()) d.daily.done = true;
       this.save();
     },
     nextContracts: function (curId, n) {
@@ -131,6 +135,30 @@
       if (!out.length) for (i = 0; i < 12 && out.length < n; i++) { c = EW.Contracts[i]; if (c.id !== curId && this.isUnlocked(i)) out.push(c.id); }
       return out;
     }
+  };
+
+  /* ---------- daily contract, medal tiers & pilot logbook helpers ---------- */
+  EW.todayKey = function () {
+    var dt = new Date();
+    return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+  };
+  EW.dailyInfo = function () {
+    var d = EW.Save.d, key = EW.todayKey(), i;
+    if (!d.daily || d.daily.date !== key) {
+      var dt = new Date(), seed = (dt.getFullYear() * 372 + (dt.getMonth() + 1) * 31 + dt.getDate()) >>> 0, pool = [];
+      for (i = 0; i < 12; i++) if (EW.Save.isUnlocked(i)) pool.push(i);
+      if (!pool.length) pool.push(0);
+      d.daily = { date: key, id: EW.Contracts[pool[seed % pool.length]].id, done: false };
+      EW.Save.save();
+    }
+    var c = EW.contract(d.daily.id) || EW.Contracts[0];
+    return { date: key, id: c.id, idx: c.id - 1, contract: c, done: !!d.daily.done, bonus: 1.5, pay: Math.round(c.pay * 1.5) };
+  };
+  EW.medalOf = function (rep) {
+    if (!rep || !rep.ok || !rep.completed) return 0;
+    if ((rep.grade === 'S' || rep.grade === 'A') && rep.time <= rep.par * 1.3) return 3;
+    if (rep.grade === 'S' || rep.grade === 'A' || rep.grade === 'B') return 2;
+    return 1;
   };
 
   /* ---------- sortie ---------- */
@@ -190,9 +218,45 @@
     this.timer = 0; this.status = 'flying'; this.rolloutT = 0; this.crashT = 0; this.events = []; this.toasts = []; this.samples = []; this.sampleT = 0.42;
     this.landing = null; this.crash = null; this.earlyLanding = false; this.diverted = false; this.bingoCleared = false;
     this.causeKey = null; this.report = null; this.rival = null; this.rivalWin = false; this.planeHdg = 0;
+    this.daily = !!opts.daily;
+    this.photoMoments = this._buildPhotoMoments();
+    this.squallT = 18 + (c.id % 4) * 1.5 - (this.weather.storm ? 4 : 0);
+    this.squallWarn = false; this.squallActive = false; this.squallX = 0; this.squallZ = 0; this.squallVy = 0; this.squallN = 0;
+    this.tauntKey = null; this.tauntT = 0; this.tauntIdx = 0; this.tauntCool = 4.5;
     if (this.type === 'race') this._buildRival(opts);
   }
   EW.Sortie = Sortie;
+  Sortie.prototype._buildPhotoMoments = function () {
+    var z0 = this.startDock.lane.z0 + 80, z1 = this.endDock.lane.aimZ - 70, i, cand = [];
+    if (z1 - z0 < 160) { z0 = Math.min(this.startDock.lane.z0, this.endDock.lane.aimZ) + 40; z1 = Math.max(this.startDock.lane.z0, this.endDock.lane.aimZ) - 40; }
+    function add(key, x, y, z, r) { if (z > z0 && z < z1) cand.push({ key: key, x: x, y: y, z: z, r: r, bonus: 80, taken: false }); }
+    for (i = 0; i < W.waterfalls.length; i++) { var wf = W.waterfalls[i]; add('pm.waterfall', wf.baseX, Math.min(60, wf.top * 0.5 + 10), wf.z, 68); }
+    for (i = 0; i < W.bridges.length; i++) { var br = W.bridges[i]; add('pm.bridge', br.cx, 26, br.z, 62); }
+    for (i = 0; i < W.balloons.length; i += 3) { var ba = W.balloons[i]; add('pm.balloons', ba.x, ba.y, ba.z, 55); }
+    for (i = 0; i < W.towns.length; i++) { var tn = W.towns[i]; add('pm.town', tn.x, tn.h + 22, tn.z, 75); }
+    var out = [], used = {};
+    for (i = 0; i < cand.length && out.length < 2; i++) { if (used[cand[i].key]) continue; used[cand[i].key] = 1; out.push(cand[i]); }
+    for (i = 0; i < cand.length && out.length < 2; i++) if (out.indexOf(cand[i]) < 0) out.push(cand[i]);
+    if (!out.length) { var mz = (z0 + z1) / 2; out.push({ key: 'pm.sunset', x: W.riverX(mz), y: 24, z: mz, r: 70, bonus: 80, taken: false }); }
+    return out;
+  };
+  Sortie.prototype.nearMoment = function (fl) {
+    var ms = this.photoMoments || [];
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i]; if (m.taken) continue;
+      var dx = fl.x - m.x, dy = fl.y + 3 - m.y, dz = fl.z - m.z;
+      if (Math.sqrt(dx * dx + dy * dy + dz * dz) < m.r * 1.15) return m;
+    }
+    return null;
+  };
+  Sortie.prototype.captureMoment = function (fl) {
+    if (this.status !== 'flying') return null;
+    var m = this.nearMoment(fl);
+    if (!m) return null;
+    m.taken = true; this.bonusCash += m.bonus;
+    this.addEvent('good', 'ev.photoBonus', { b: m.bonus, name: EW.t(m.key) });
+    return m;
+  };
   Sortie.prototype.addEvent = function (kind, key, vars, silent) {
     var ev = { t: this.timer, kind: kind, key: key, vars: vars || {} };
     this.events.push(ev); if (!silent) this.toasts.push({ kind: kind, key: key, vars: vars || {} }); return ev;
@@ -206,11 +270,12 @@
     return { key: k, vars: {}, text: EW.t(k), gate: g };
   };
   Sortie.prototype.environment = function (t) {
-    var tb = this.turbulence;
+    var tb = this.turbulence, sq = this.squallActive ? 1 : 0;
     return {
-      windX: this.windX + (Math.sin(t * 0.83 + 1.3) + 0.55 * Math.sin(t * 2.17 + 0.4)) * tb * 2.6,
-      windZ: this.windZ + (Math.cos(t * 0.71 + 0.2) + 0.5 * Math.sin(t * 1.93 + 2.2)) * tb * 2.2,
-      gustVy: (Math.sin(t * 1.37 + 0.5) + 0.6 * Math.sin(t * 2.9)) * tb * 0.62, thermalMul: this.thermalMul, turbulence: tb
+      windX: this.windX + (Math.sin(t * 0.83 + 1.3) + 0.55 * Math.sin(t * 2.17 + 0.4)) * tb * 2.6 + this.squallX * sq,
+      windZ: this.windZ + (Math.cos(t * 0.71 + 0.2) + 0.5 * Math.sin(t * 1.93 + 2.2)) * tb * 2.2 + this.squallZ * sq,
+      gustVy: (Math.sin(t * 1.37 + 0.5) + 0.6 * Math.sin(t * 2.9)) * tb * 0.62 + this.squallVy * sq * (0.7 + 0.3 * Math.sin(t * 3.1)),
+      thermalMul: this.thermalMul, turbulence: tb + sq * 0.8, squall: sq
     };
   };
   Sortie.prototype.distToGate = function (fl, g) { var dx = g.x - fl.x, dy = g.y - fl.y, dz = g.z - fl.z; return Math.sqrt(dx * dx + dy * dy + dz * dz); };
@@ -330,6 +395,23 @@
     if (this.status === 'done') return;
     this.timer += dt;
     var i, g, ev, type, data;
+    if (this.status === 'flying') {
+      this.squallT -= dt;
+      if (this.squallActive) {
+        if (this.squallT <= 0) {
+          this.squallActive = false; this.squallWarn = false; this.squallT = 20 + (this.c.id % 5) * 2.5;
+          this.addEvent('info', 'ev.squallClear', {});
+        }
+      } else {
+        if (!this.squallWarn && this.squallT <= 3.5) { this.squallWarn = true; this.addEvent('bad', 'ev.squallWarn', { s: Math.ceil(this.squallT) }); }
+        if (this.squallT <= 0) {
+          this.squallActive = true; this.squallWarn = false; this.squallT = 5.2; this.squallN++;
+          var mag = 8 + this.turbulence * 8 + this.weather.storm * 2.5, ang = this.c.windFrom * PI / 180 + PI + (this.squallN % 2 ? 1 : -1) * 1.2;
+          this.squallX = Math.sin(ang) * mag; this.squallZ = -Math.cos(ang) * mag; this.squallVy = 1.0 + this.turbulence * 1.7;
+          this.addEvent('bad', 'ev.squall', {});
+        }
+      }
+    }
     if (evts) {
       for (i = 0; i < evts.length; i++) {
         ev = evts[i]; type = ev[0]; data = ev[1];
@@ -365,6 +447,20 @@
         if (dk && Math.abs(fl.x - W.riverX(fl.z)) < 18) { this.bingoCleared = true; this.addEvent('good', 'ev.bingoCleared', {}); }
       }
       this._updateRival(dt, fl);
+      if (this.rival) {
+        if (this.tauntT > 0) this.tauntT -= dt;
+        this.tauntCool -= dt;
+        if (this.tauntCool <= 0) {
+          this.tauntCool = 11 + (this.tauntIdx % 3) * 3;
+          var gap = this.rival.gap || 0, key;
+          if (this.rival.finished) key = 'taunt.finish';
+          else if (gap > 45) key = 'taunt.ahead';
+          else if (gap < -45) key = 'taunt.behind';
+          else key = 'taunt.close';
+          this.tauntKey = key; this.tauntT = 6; this.tauntIdx++;
+          this.addEvent('info', key, {});
+        }
+      }
     }
     this.sampleT += dt;
     if (this.sampleT >= 0.42) {
@@ -418,6 +514,8 @@
       }
     }
     this.rivalWin = !cause && rivalWon;
+    var dailyBonus = 0, dsh = d.daily;
+    if (!cause && this.daily && dsh && dsh.date === EW.todayKey() && !dsh.done) dailyBonus = Math.round((base + timeBonus + landingBonus + streakBonus + extras) * 0.5);
     var dt = new Date(), dateStr = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
     this.report = {
       contractId: c.id, nameKey: c.nameKey, typeKey: c.typeKey, ok: !cause, cause: cause || null, causeTitleKey: cause ? 'crash.' + cause + '.title' : null,
@@ -425,17 +523,19 @@
       gradeScore: this.landing ? this.landing.total : 0, landing: this.landing, scores: this.landing ? this.landing.scores : null, time: this.timer, par: c.par,
       hits: this.hits, totalGates: total, missed: this.missed, earlyLanding: this.earlyLanding, diverted: this.diverted, maxStreak: this.maxStreak, mult: this.mult,
       photoHits: this.photoHits, base: base, timeBonus: timeBonus, landingBonus: landingBonus, streakBonus: streakBonus, extras: extras, featBonus: featBonus,
-      totalPay: base + timeBonus + landingBonus + streakBonus + extras + featBonus, feats: feats, events: this.events.slice(), samples: this.samples.slice(),
+      totalPay: base + timeBonus + landingBonus + streakBonus + extras + featBonus + dailyBonus, feats: feats, events: this.events.slice(), samples: this.samples.slice(),
       gates: this.gates.map(function (g) { return { x: g.x, z: g.z, y: g.y, type: g.type, result: g.result, i: g.i }; }),
       rival: this.rival ? { win: this.rivalWin, finishTime: this.rival.finishTime, time: this.timer } : null, engineOffLift: fl ? fl.engOffLift : 0,
       damageAfter: cause ? 100 : (fl ? EW.clamp(fl.damage, 0, 100) : 0), fuelLeft: fl ? fl.fuel : 0, maxAlt: 0, maxSpd: 0, date: dateStr, demo: !!opts.demo,
       startZ: this.startZ, endZ: this.endZ, endDockId: this.endDock.id, startDockId: this.startDock.id, windKt: c.windKt, windFrom: c.windFrom,
-      weatherKey: this.weather.labelKey, distKm: c.distKm
+      weatherKey: this.weather.labelKey, distKm: c.distKm, daily: !!this.daily, dailyBonus: dailyBonus, medal: 0,
+      photoMoments: (this.photoMoments || []).map(function (m) { return { key: m.key, taken: m.taken }; })
     };
     for (i = 0; i < this.samples.length; i++) {
       if (this.samples[i].alt > this.report.maxAlt) this.report.maxAlt = this.samples[i].alt;
       if (this.samples[i].spd > this.report.maxSpd) this.report.maxSpd = this.samples[i].spd;
     }
+    this.report.medal = EW.medalOf(this.report);
     if (!opts.demo) this.report.next = EW.Save.nextContracts(c.id, 2);
     return this.report;
   };

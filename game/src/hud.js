@@ -109,7 +109,7 @@
     panel(c, bx, by, bw, bh, 14, 'rgba(7,36,48,0.88)', 'rgba(255,205,140,0.55)', 1.6);
     var gr = c.createLinearGradient(0, by, 0, by + bh); gr.addColorStop(0, A2); gr.addColorStop(1, '#e8573a');
     rr(c, bx + 2, by + 2, 6, bh - 4, 3); c.fillStyle = gr; c.fill();
-    txt(c, EW.t(cd.nameKey).toUpperCase(), bx + 20, by + 20, fnt(800, 12.5), '#ffcf8a');
+    txt(c, (so.daily ? EW.t('hud.daily') + ' · ' : '') + EW.t(cd.nameKey).toUpperCase(), bx + 20, by + 20, fnt(800, 12.5), '#ffcf8a');
     var obj = so.objective().text; c.font = fnt(700, 17.5);
     while (c.measureText(obj).width > 400 && obj.length > 8) obj = obj.slice(0, -2);
     txt(c, obj, bx + 20, by + 45, fnt(700, 17.5), CR);
@@ -273,6 +273,12 @@
     c.strokeStyle = 'rgba(255,236,204,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(mid, by - 2); c.lineTo(mid, by + 12); c.stroke();
     txt(c, EW.t('hud.you'), bx, y + 53, fnt(800, 9.5), 'rgba(255,232,200,0.7)');
     txt(c, EW.t('hud.rivalName') + (so.rival.finished ? ' ✓' : ''), bx + bw, y + 53, fnt(800, 9.5), 'rgba(255,160,146,0.85)', 'right');
+    if (so.tauntKey && so.tauntT > 0) {
+      var ts = EW.t(so.tauntKey); c.font = fnt(700, 11);
+      while (c.measureText(ts).width > w - 22 && ts.length > 8) ts = ts.slice(0, -2);
+      panel(c, x, y + h + 5, w, 25, 9, 'rgba(40,14,22,0.84)', 'rgba(255,122,104,0.5)', 1.2);
+      txt(c, ts, x + 11, y + h + 22, fnt(700, 11), '#ffd4c8');
+    }
   }
 
   function markers(c, W, H, g) {
@@ -321,6 +327,8 @@
     if (fl.bingoSaid && !so.bingoCleared && !fl.engineDead && fl.airborne) banner(EW.t('hud.bingo', { dock: EW.t(Wd.nearestDock(fl.x, fl.z).nameKey) }), 'rgba(150,32,30,0.92)', '#fff1e2', 'rgba(255,150,130,0.9)', true);
     else if (fl.engineDead && fl.airborne) banner(EW.t('ev.fuelOut'), 'rgba(110,60,24,0.92)', '#ffe8c4', 'rgba(255,190,110,0.9)', false);
     if (fl.temp > 1 && fl.airborne) banner(EW.t('hud.overheat').toUpperCase(), 'rgba(140,70,20,0.92)', '#ffe8c4', 'rgba(255,190,110,0.9)', true);
+    if (so.squallActive) banner(EW.t('hud.squall'), 'rgba(150,44,32,0.93)', '#fff1e2', 'rgba(255,150,130,0.9)', true);
+    else if (so.squallWarn) banner(EW.t('hud.squallWarn', { s: Math.max(1, Math.ceil(so.squallT)) }), 'rgba(160,86,26,0.92)', '#fff1e2', 'rgba(255,190,110,0.9)', true);
     if (fl.inThermal && fl.airborne && fl.throttle < 0.06) banner(EW.t('hud.engOff') + ' · ' + EW.t('hud.glideFor', { s: (fl.engOffLift || 0).toFixed(1) }), 'rgba(10,84,74,0.9)', '#d6fff1', 'rgba(111,230,189,0.8)', false);
     var gate = so.activeGate();
     if (gate && gate.type === 'mail' && !gate.dropped && g.camMode !== 'cockpit') {
@@ -331,6 +339,13 @@
         panel(c, W / 2 - tw / 2 - 22, yy, tw + 44, 34, 12, 'rgba(7,36,48,0.9)', 'rgba(255,179,71,0.85)', 1.8);
         txt(c, str, W / 2, yy + 23, fnt(800, 15), A2, 'center');
       }
+    }
+    var pm = so.nearMoment && so.nearMoment(fl);
+    if (pm && !g.photo && so.status === 'flying') {
+      var pstr = EW.t('hud.photoMoment') + ' · ' + EW.t(pm.key) + ' +$' + pm.bonus; c.font = fnt(800, 13.5); tw = c.measureText(pstr).width;
+      var py = g.camMode === 'cockpit' ? 472 : 552;
+      panel(c, W / 2 - tw / 2 - 20, py, tw + 40, 32, 11, 'rgba(7,36,48,0.9)', 'rgba(255,214,116,0.85)', 1.8);
+      txt(c, pstr, W / 2, py + 21, fnt(800, 13.5), '#ffe3a8', 'center');
     }
     if (so.status === 'rollout') {
       var str2 = EW.t('hud.rollout', { g: so.landing ? so.landing.grade : 'D' }); c.font = fnt(800, 17); tw = c.measureText(str2).width;

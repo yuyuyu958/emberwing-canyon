@@ -218,10 +218,13 @@
     var slz = SV.x * Z2x + SV.y * Z2y + SV.z * Z2z;
 
     var ox = st.x, oy = st.y, oz = st.z;
+    var flex = (0.05 + Math.abs(st.roll || 0) * 0.2 + Math.max(0, st.pitchCmd || 0) * 0.12 + Math.abs(st.rollCmd || 0) * 0.1) * (opts.noProp ? 0 : 1);
     function camPt(p, o) {
-      var wx = ox + Ax * p[0] + Bx * p[1] + Z2x * p[2];
-      var wy = oy + Ay * p[0] + By * p[1] + Z2y * p[2];
-      var wz = oz + Az * p[0] + Bz * p[1] + Z2z * p[2];
+      var lx = p[0], ly = p[1], lz = p[2];
+      if (ly > 4.12 && ly < 5.05 && Math.abs(lx) > 1.1) ly += flex * Math.pow(Math.abs(lx) / 6.9, 2);
+      var wx = ox + Ax * lx + Bx * ly + Z2x * lz;
+      var wy = oy + Ay * lx + By * ly + Z2y * lz;
+      var wz = oz + Az * lx + Bz * ly + Z2z * lz;
       var dx = wx - b.px, dy = wy - b.py, dz = wz - b.pz;
       o[0] = dx * b.rx + dy * b.ry + dz * b.rz;
       o[1] = dx * b.ux + dy * b.uy + dz * b.uz;

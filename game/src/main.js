@@ -56,7 +56,7 @@
     app.finishing = false; app.staged = false; app.shake = 0; app.hud.camMode = 'chase'; app.hud.bigMap = false;
     app.hero = makeHero();
     rig.ready = false; mouse.ox = 0; mouse.oy = 0;
-    R.wake.length = 0; R.parts.forEach(function (p) { p.a = false; });
+    R.wake.length = 0; R.trail.length = 0; R.parts.forEach(function (p) { p.a = false; });
     EW.UI.show('title');
     clearHud();
   }
@@ -64,8 +64,9 @@
   /* ======================================================================
      STARTING A SORTIE
      ====================================================================== */
-  app.startContract = function (idx) {
+  app.startContract = function (idx, opts) {
     idx = EW.clamp(idx | 0, 0, 11);
+    opts = opts || {};
     if (!EW.Save.isUnlocked(idx)) { EW.UI.toast(EW.t('board.locked', { n: 3 }), 'bad'); return; }
     var c = EW.Contracts[idx];
     EW.Save.d.selected = idx; EW.Save.save();
@@ -75,12 +76,12 @@
     app.hud.camMode = 'chase'; app.hud.bigMap = false; app.flash = 0; app.shake = 0;
     var mods = EW.Save.mods(c.cargo);
     app.flight = new EW.Flight(mods);
-    app.sortie = new EW.Sortie(c);
+    app.sortie = new EW.Sortie(c, { daily: !!opts.daily });
     app.flight.reset(app.sortie.spawn());
     app.sortie.planeHdg = app.flight.headingDeg;
     app.rival = app.sortie.rival;
     rig.ready = false; rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; mouse.ox = 0; mouse.oy = 0;
-    R.wake.length = 0; R.parts.forEach(function (p) { p.a = false; });
+    R.wake.length = 0; R.trail.length = 0; R.parts.forEach(function (p) { p.a = false; });
     EW.UI.show(null);
     if (EW.Save.d.damage > 45) EW.UI.toast(EW.t('hangar.dmgTxt', { d: Math.round(EW.Save.d.damage) }), 'bad');
   };
@@ -88,6 +89,11 @@
     var sel = EW.Save.d.selected | 0;
     if (!EW.Save.isUnlocked(sel)) { EW.UI.toast(EW.t('board.locked', { n: 3 }), 'bad'); return; }
     app.startContract(sel);
+  };
+  app.startDaily = function () {
+    var di = EW.dailyInfo();
+    if (di.done) { EW.UI.toast(EW.t('daily.doneToast'), ''); return; }
+    app.startContract(di.idx, { daily: true });
   };
   app.selectContract = function (idx) {
     idx = EW.clamp(idx | 0, 0, 11);
@@ -98,6 +104,7 @@
     if (name === 'title') { enterTitle(); return; }
     if (name === 'board') { app.mode = 'board'; EW.UI.show('board'); EW.Audio.event('click'); }
     else if (name === 'hangar') { app.mode = 'hangar'; EW.UI.show('hangar'); EW.Audio.event('click'); }
+    else if (name === 'logbook') { app.mode = 'logbook'; EW.UI.show('logbook'); EW.Audio.event('click'); }
     else if (name === 'settings') { app.mode = 'settings'; EW.UI.show('settings'); EW.Audio.event('click'); }
   };
   app.resume = function () {
@@ -109,6 +116,15 @@
     if (app.mode !== 'paused') return;
     app.mode = 'flight'; app.photo = true; rig.photoAng = app.flight.yaw + 2.35; rig.photoEl = 0.24; rig.photoDist = 21;
     mouse.ox = 0; mouse.oy = 0; EW.UI.show(null); clearKeys();
+    app.capturePhoto();
+  };
+  app.capturePhoto = function () {
+    var so = app.sortie, fl = app.flight;
+    if (!so || !fl || app.staged || app.mode !== 'flight') return;
+    var m = so.captureMoment(fl);
+    if (!m) return;
+    R.burst(fl.x, fl.y + 3, fl.z, 'gold', 30, 7, 1.5, 1.0, 1.1);
+    EW.Audio.event('photo'); drainToasts();
   };
   app.quitToTitle = function () { clearKeys(); enterTitle(); };
   app.applySettings = function () {
@@ -121,7 +137,7 @@
     EW.Save.d.settings[k] = v; EW.Save.save();
     if (k === 'lang') EW.setLang(v);
     app.applySettings();
-    if (['title', 'board', 'hangar', 'settings', 'paused', 'debrief'].indexOf(app.mode) >= 0) EW.UI.refresh();
+    if (['title', 'board', 'hangar', 'logbook', 'settings', 'paused', 'debrief'].indexOf(app.mode) >= 0) EW.UI.refresh();
   };
   app.toggleLang = function () { app.setSetting('lang', EW.lang === 'zh' ? 'en' : 'zh'); };
 
@@ -183,7 +199,10 @@
         case 'ev.photo': EW.Audio.event('photo'); break;
         case 'ev.fuelLow': EW.Audio.event('warn'); break;
         case 'ev.rivalFinish': EW.Audio.event('warn'); break;
-        default: break;
+        case 'ev.squallWarn': case 'ev.squall': EW.Audio.event('warn'); break;
+        case 'ev.squallClear': EW.Audio.event('click'); break;
+        case 'ev.photoBonus': EW.Audio.event('photo'); break;
+        default: if (tt.key.indexOf('taunt.') === 0) EW.Audio.event('click'); break;
       }
     }
     if (so.status === 'done' && !app.finishing && app.mode === 'flight') {
@@ -266,7 +285,7 @@
       });
       EW.HUD.draw(hudCanvas.getContext('2d'), hudCanvas.width, hudCanvas.height, R.dpr, {
         fl: app.flight, sortie: app.sortie, R: R, time: app.time, camMode: app.hud.camMode, bigMap: app.hud.bigMap,
-        hudScale: d.settings.hudScale, weather: app.sortie.weather
+        hudScale: d.settings.hudScale, weather: app.sortie.weather, photo: app.photo
       });
     } else {
       var hp = app.hero ? app.hero.plane : null;
@@ -302,7 +321,7 @@
       }
       if (app.finishing) { app.finishTimer -= dt; if (app.finishTimer <= 0) finishSortie(); }
       EW.Audio.update(app.mode === 'flight' && !app.photo ? app.flight : null, dt);
-    } else if (app.mode === 'title' || app.mode === 'board' || app.mode === 'hangar' || app.mode === 'settings') {
+    } else if (app.mode === 'title' || app.mode === 'board' || app.mode === 'hangar' || app.mode === 'logbook' || app.mode === 'settings') {
       EW.Audio.update(null, dt);
     }
     try { renderNow(dt); } catch (err) { ERRORS.push('render: ' + (err && err.message ? err.message : err)); }
@@ -329,6 +348,7 @@
       if (c === 'Enter' || c === 'NumpadEnter') app.startSelected();
       else if (c === 'Tab') app.openScreen('board');
       else if (c === 'KeyH') app.openScreen('hangar');
+      else if (c === 'KeyJ') app.openScreen('logbook');
       else if (c === 'KeyO') app.openScreen('settings');
       else if (c === 'ArrowUp') selectStep(-1);
       else if (c === 'ArrowDown') selectStep(1);
@@ -337,7 +357,7 @@
       else if (c === 'Escape' || c === 'Tab') app.openScreen('title');
       else if (c === 'ArrowUp') selectStep(-1);
       else if (c === 'ArrowDown') selectStep(1);
-    } else if (m === 'hangar' || m === 'settings') {
+    } else if (m === 'hangar' || m === 'logbook' || m === 'settings') {
       if (c === 'Escape' || c === 'Enter') app.openScreen('title');
     } else if (m === 'debrief') {
       rep = EW.UI.report;
@@ -356,6 +376,7 @@
         app.mode = 'paused'; EW.UI.show('paused'); clearKeys(); EW.Audio.update(null, 0.016);
       } else if (c === 'KeyP') {
         app.photo = true; rig.photoAng = app.flight.yaw + 2.35; rig.photoEl = 0.24; rig.photoDist = 21; mouse.ox = 0; mouse.oy = 0;
+        app.capturePhoto();
       } else if (c === 'KeyC') {
         app.hud.camMode = app.hud.camMode === 'chase' ? 'cockpit' : 'chase'; mouse.ox = 0; mouse.oy = 0; EW.Audio.event('click');
       } else if (c === 'KeyM') {
@@ -373,6 +394,7 @@
       var tt = so.toasts.shift();
       EW.UI.toast(EW.t(tt.key, tt.vars), tt.kind === 'bad' ? 'bad' : tt.kind === 'good' ? 'good' : '');
       if (tt.key === 'ev.mail') EW.Audio.event('mail'); else if (tt.key === 'ev.mailMiss') EW.Audio.event('miss');
+      else if (tt.key === 'ev.photoBonus') EW.Audio.event('photo');
     }
   }
   function onKeyUp(e) { keys[e.code || ''] = false; }
@@ -409,7 +431,7 @@
     d.livery = 'sunset'; d.liveries = ['sunset', 'crimson'];
     d.feats = { first: true, streak: true, dust: true };
   }
-  function clearFx() { R.wake.length = 0; R.parts.forEach(function (p) { p.a = false; }); R._wakeT = 0; R._exT = 0; R._spT = 0; R._mistT = 0; }
+  function clearFx() { R.wake.length = 0; R.trail.length = 0; R.parts.forEach(function (p) { p.a = false; }); R._wakeT = 0; R._exT = 0; R._spT = 0; R._mistT = 0; R._trT = 0; }
   function stageGate(so, type, z, off, y, Rr, result) {
     var s = W.riverSlope(z), nl = Math.sqrt(1 + s * s), nx = s / nl, nz = 1 / nl;
     var g = {
@@ -452,8 +474,10 @@
     r.v = 37; r.rpm = 0.9; r.propPhase = 2.1; r.pitchCmd = 0.1; r.rollCmd = -0.4; r.yawCmd = 0.1; r.finished = false;
     r.playerProg = so._playerProgress(fl); r.gap = r.dist - r.playerProg;
     so.planeHdg = fl.headingDeg;
+    so.daily = true; so.tauntKey = 'taunt.ahead'; so.tauntT = 9; so.squallWarn = true; so.squallT = 2.4;
     app.flight = fl; app.sortie = so; app.rival = r;
     rig.ready = false; rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; clearFx(); keys = {};
+    R.seedTrail(fl);
     EW.UI.show(null);
   }
 
@@ -476,6 +500,7 @@
     so.planeHdg = fl.headingDeg;
     app.flight = fl; app.sortie = so; app.rival = null;
     rig.ready = false; rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; clearFx(); keys = {};
+    R.seedTrail(fl);
     EW.UI.show(null);
   }
 
@@ -551,7 +576,10 @@
       // UI screens
       app.openScreen('board'); res.board = app.mode + ':' + !!document.querySelector('#s-board .c-card');
       app.openScreen('hangar'); res.hangar = app.mode + ':' + !!document.querySelector('#s-hangar .refit');
+      app.openScreen('logbook'); res.logbook = app.mode + ':' + !!document.querySelector('#s-logbook .lb-card');
       app.openScreen('settings'); res.settings = app.mode;
+      res.daily = EW.dailyInfo().bonus;
+      res.systems = { squall: typeof app.sortie.squallT === 'number', photoMoments: app.sortie.photoMoments.length, taunt: 'tauntKey' in app.sortie };
       // debrief render from staged report
       var rep = EW.makeStagedReport(1); EW.UI.show('debrief', rep);
       res.debrief = { grade: rep.grade, ok: rep.ok, totalPay: rep.totalPay, feats: rep.feats.map(function (f) { return f.id; }), mapCanvas: !!document.getElementById('rb-map') };
@@ -563,6 +591,7 @@
       res.pass = !!(res.afterEnterOk !== false && app.sortie && liftoffT !== null && liftoffT <= 10 && maxAlt > 18 && !fl.crash &&
         ERRORS.length === 0 && res.cockpit === 'cockpit' && res.camBack === 'chase' && res.photo === true && res.photoOff === true &&
         res.paused === 'paused' && res.resumed === 'flight' && res.lang1 === 'zh' && res.lang2 === 'en' && rep.grade === 'A' &&
+        res.logbook === 'logbook:true' && res.daily === 1.5 && res.systems.photoMoments >= 1 &&
         res.debrief.mapCanvas && cr === 'cfit');
     } catch (e) { ERRORS.push('EXCEPTION: ' + ((e && e.stack) || e)); res.pass = false; }
     res.errors = ERRORS.slice();

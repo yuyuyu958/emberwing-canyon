@@ -23,28 +23,30 @@
     return '<span class="c-badge ok" style="background:rgba(255,179,71,.16);color:#ffd88f">' + t('board.available') + '</span>';
   }
   function contractSub(c) { return t(c.typeKey) + ' · ' + t('board.km', { d: c.distKm.toFixed(2) }) + ' · ' + t('board.par', { t: EW.fmtTime(c.par) }); }
+  function medalSym(n) { return n ? ['', '●', '◆', '★'][n] : ''; }
+  function medalTag(n) { return n ? '<span class="medal m' + n + '">' + medalSym(n) + ' ' + t('medal.' + n) + '</span>' : ''; }
   function controlsHTML() {
     var list = [
       ['W / ↑', 'ctl.up'], ['S / ↓', 'ctl.down'], ['A D / ← →', 'ctl.bank'], ['Q / E', 'ctl.rudder'],
       ['Shift / Ctrl', 'ctl.fine'], ['Space', 'ctl.space'], ['F', 'ctl.flaps'], ['B', 'ctl.brake'],
       ['G', 'ctl.drop'], ['C', 'ctl.cam'], ['M', 'ctl.map'], ['P', 'ctl.photo'], ['L', 'ctl.lang'], ['Mouse', 'ctl.mouse']
     ];
-    return list.map(function (x) { return '<span class="ctl"><b>' + x[0] + '</b>' + t(x[1]) + '</span>'; }).join('');
+    return list.map(function (x, i) { return '<span class="ctl' + (i === 0 ? ' hot' : '') + '"><b>' + x[0] + '</b>' + t(x[1]) + '</span>'; }).join('');
   }
 
   /* ======================================================================
      TITLE
      ====================================================================== */
   function renderTitle() {
-    var d = Save.d, sel = EW.clamp(d.selected | 0, 0, 11);
+    var d = Save.d, sel = EW.clamp(d.selected | 0, 0, 11), di = EW.dailyInfo();
     if (!Save.isUnlocked(sel)) sel = 0;
     var rows = [sel], i;
     for (i = 0; i < 12 && rows.length < 3; i++) { var j = (sel + i) % 12; if (j !== sel && Save.isUnlocked(j)) rows.push(j); }
     var list = rows.map(function (idx) {
-      var c = EW.Contracts[idx];
+      var c = EW.Contracts[idx], comp = d.completed[c.id];
       return '<div class="c-row click' + (idx === sel ? ' sel' : '') + '" data-act="select" data-i="' + idx + '">' +
         '<div class="c-num">' + String(c.id).padStart(2, '0') + '</div>' +
-        '<div><div class="c-name">' + t(c.nameKey) + '</div><div class="c-sub">' + contractSub(c) + ' · ' + t(EW.WEATHER[c.weather].labelKey) + '</div></div>' +
+        '<div><div class="c-name">' + t(c.nameKey) + '</div><div class="c-sub">' + contractSub(c) + ' · ' + t(EW.WEATHER[c.weather].labelKey) + (comp && comp.medals ? ' · <span class="medal m' + comp.medals + '">' + medalSym(comp.medals) + '</span>' : '') + '</div></div>' +
         '<div class="c-pay"><b>$' + c.pay + '</b>' + stars(c.diff) + '</div></div>';
     }).join('');
     $('s-title').innerHTML =
@@ -56,9 +58,12 @@
       '<aside class="board-panel">' +
       '<div class="bp-head"><div class="bp-title">' + t('title.board') + '</div><div class="bp-count">' + String(Save.completedCount()).padStart(2, '0') + ' / 12</div></div>' +
       '<div class="bp-career"><span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">$' + EW.fmtMoney(d.money) + '</span><span class="chip mint">✈ ' + Save.completedCount() + ' / 12</span></div>' +
+      '<div class="bp-daily click' + (di.done ? ' done' : '') + '" data-act="daily"><span class="d-tag">' + t('daily.tag') + '</span><span class="d-name">' + t(di.contract.nameKey) + '</span><span class="d-pay">' + (di.done ? t('daily.done') : t('daily.fly')) + '</span></div>' +
+      '<div class="bp-rival">✦ ' + t('title.rival', { name: t(EW.contract(6).nameKey) }) + '</div>' +
       '<div class="bp-list">' + list + '</div>' +
       '<div class="bp-actions"><button class="btn ghost" data-act="screen" data-s="board">' + t('title.all') + '</button>' +
       '<button class="btn ghost" data-act="screen" data-s="hangar">' + t('title.hangar') + '</button>' +
+      '<button class="btn ghost" data-act="screen" data-s="logbook">' + t('title.log') + '</button>' +
       '<button class="btn ghost" data-act="screen" data-s="settings">' + t('title.settings') + '</button></div>' +
       '<div class="press-enter click" data-act="start"><kbd>ENTER</kbd> ' + t('title.press') + '</div>' +
       '</aside>' +
@@ -70,20 +75,20 @@
      CONTRACT BOARD (all 12)
      ====================================================================== */
   function renderBoard() {
-    var d = Save.d, sel = EW.clamp(d.selected | 0, 0, 11), c0 = EW.Contracts[sel];
+    var d = Save.d, sel = EW.clamp(d.selected | 0, 0, 11), c0 = EW.Contracts[sel], di = EW.dailyInfo();
     var cards = EW.Contracts.map(function (c, idx) {
       var comp = d.completed[c.id], locked = !Save.isUnlocked(idx);
       return '<div class="c-card click' + (idx === sel ? ' sel' : '') + (locked ? ' locked' : '') + (comp ? ' done' : '') + '" data-act="select" data-i="' + idx + '">' +
         '<div class="c-top"><span class="c-idx">CONTRACT ' + String(c.id).padStart(2, '0') + '</span><span class="c-type ' + c.type + '">' + t(c.typeKey) + '</span></div>' +
         '<div class="c-title">' + t(c.nameKey) + '</div><div class="c-desc">' + t(c.descKey) + '</div>' +
         '<div class="c-stats"><span>' + t('board.km', { d: c.distKm.toFixed(2) }) + '</span><span>' + t('board.par', { t: EW.fmtTime(c.par) }) + '</span><span>' + t('board.wind', { d: dirName(c.windFrom), s: c.windKt }) + '</span><span>' + t(EW.WEATHER[c.weather].labelKey) + '</span></div>' +
-        '<div class="c-foot"><b>$' + c.pay + '</b>' + stars(c.diff) + statusBadge(c, idx) + '</div></div>';
+        '<div class="c-foot"><b>$' + c.pay + '</b>' + stars(c.diff) + (comp && comp.medals ? medalTag(comp.medals) : '') + statusBadge(c, idx) + '</div></div>';
     }).join('');
     var locked = !Save.isUnlocked(sel);
     $('s-board').innerHTML =
       '<div class="frame"><div class="sh-head"><div><div class="sh-title">' + t('board.title').split(' ')[0] + ' <em>' + (t('board.title').split(' ')[1] || '') + '</em></div>' +
       '<div class="sh-sub">' + t('board.sub', { done: Save.completedCount(), rank: t(Save.rankKey()), money: EW.fmtMoney(d.money) }) + '</div></div>' +
-      '<div class="sh-right"><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('board.back') + '</button></div></div>' +
+      '<div class="sh-right"><button class="btn ghost sm daily-btn" data-act="daily">' + t('daily.tag') + ' · ' + t(di.contract.nameKey) + ' · ' + (di.done ? t('daily.done') : '+' + Math.round((di.bonus - 1) * 100) + '%') + '</button><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('board.back') + '</button></div></div>' +
       '<div class="c-grid">' + cards + '</div>' +
       '<div class="board-foot"><div class="board-detail"><b>' + t(c0.nameKey) + '</b> — ' + t(c0.descKey) + ' ' +
       '<span class="muted">(' + t('board.km', { d: c0.distKm.toFixed(2) }) + ' · ' + t('board.par', { t: EW.fmtTime(c0.par) }) + ' · ' + t('board.wind', { d: dirName(c0.windFrom), s: c0.windKt }) + ' · ' + t(EW.WEATHER[c0.weather].labelKey) + ')</span></div>' +
@@ -135,6 +140,37 @@
       '<span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">' + Save.completedCount() + ' / 12 ' + t('board.titleBadge') + '</span><span class="chip mint">' + Object.keys(d.feats || {}).length + ' / ' + EW.FEATS.length + ' feats</span></div></div>' +
       '<div class="panel" style="flex:1;display:flex;align-items:center"><div style="font:600 13.5px/1.5 \'Segoe UI\',sans-serif;color:#ffe6c2">✈ ' + t('hangar.hint') + '</div></div>' +
       '</div></div></div>';
+  }
+
+  /* ======================================================================
+     PILOT LOGBOOK
+     ====================================================================== */
+  function renderLogbook() {
+    var d = Save.d, log = d.log || [];
+    var cards = EW.Contracts.map(function (c, idx) {
+      var comp = d.completed[c.id];
+      var sub = comp ? t('board.doneG', { g: comp.grade || '✓' }) + ' · $' + EW.fmtMoney(comp.pay) + ' · ' + EW.fmtTime(comp.time)
+        : Save.isUnlocked(idx) ? t('board.available') : t('board.locked', { n: 3 });
+      return '<div class="lb-card' + (comp ? ' done' : '') + '"><div class="lb-c-num">' + String(c.id).padStart(2, '0') + '</div>' +
+        '<div class="lb-c-body"><div class="lb-c-name">' + t(c.nameKey) + '</div><div class="lb-c-sub">' + sub + '</div></div>' +
+        '<div class="lb-medal">' + (comp && comp.medals ? '<span class="medal m' + comp.medals + '">' + medalSym(comp.medals) + '</span>' : '<span class="medal m0">·</span>') + '</div></div>';
+    }).join('');
+    var rows = log.length ? log.slice(0, 10).map(function (e) {
+      var nm = t(e.nameKey || ('c' + e.contractId + '.name'));
+      return '<div class="lb-row' + (e.ok ? '' : ' bad') + '"><span class="lb-date">' + e.date + '</span>' +
+        '<span class="lb-name">' + nm + (e.daily ? ' <em>' + t('lb.dailyTag') + '</em>' : '') + '</span>' +
+        '<span class="lb-grade">' + (e.ok ? e.grade : 'F') + '</span>' +
+        (e.medal ? '<span class="medal m' + e.medal + '">' + medalSym(e.medal) + '</span>' : '<span></span>') +
+        '<span class="lb-pay">$' + EW.fmtMoney(e.pay) + '</span><span class="lb-time">' + EW.fmtTime(e.time) + '</span></div>';
+    }).join('') : '<div class="lb-empty">' + t('lb.none') + '</div>';
+    $('s-logbook').innerHTML =
+      '<div class="frame"><div class="sh-head"><div><div class="sh-title">' + t('lb.title') + '</div><div class="sh-sub">' + t('lb.sub') + '</div></div>' +
+      '<div class="sh-right"><button class="btn ghost sm" data-act="screen" data-s="title">← ' + t('lb.back') + '</button></div></div>' +
+      '<div class="lb-grid"><div class="panel"><h3>' + t('lb.medals') + '</h3><div class="lb-cards">' + cards + '</div></div>' +
+      '<div class="panel"><h3>' + t('lb.career') + '</h3><div class="bp-career">' +
+      '<span class="chip amber">★ ' + t(Save.rankKey()) + '</span><span class="chip">$' + EW.fmtMoney(d.money) + '</span>' +
+      '<span class="chip mint">✈ ' + (d.totalFlights || 0) + '</span><span class="chip">✦ ' + Object.keys(d.feats || {}).length + ' / ' + EW.FEATS.length + '</span></div>' +
+      '<h3 style="margin-top:12px">' + t('lb.recent') + '</h3><div class="lb-rows">' + rows + '</div></div></div></div>';
   }
 
   /* ======================================================================
@@ -203,7 +239,8 @@
       gradeCard = '<div class="rcard"><h3>' + t('db.grade') + '<span>' + (lg && lg.dockKey ? t(lg.dockKey) : '') + '</span></h3>' +
         '<div class="grade-wrap"><div class="grade-letter">' + rep.grade + '</div><div class="grade-meta"><div class="gt">' + t(gTxt) + '</div>' +
         '<div class="gs">' + (lg ? EW.t('hud.sink') + ' ' + lg.sink.toFixed(1) + ' m/s · ' + Math.round(lg.speed * 1.94384) + ' kt · ' + (lg.dev).toFixed(1) + ' m ' + t('db.center').toLowerCase() : '') +
-        (rep.diverted ? ' · ' + t('ev.divert', { dock: '' }) : '') + '</div></div></div>' +
+        (rep.diverted ? ' · ' + t('ev.divert', { dock: '' }) : '') + '</div>' +
+        (rep.medal ? '<div style="margin-top:5px">' + medalTag(rep.medal) + '</div>' : '') + '</div></div>' +
         sub('db.touch', sc.touch) + sub('db.sink', sc.sink) + sub('db.center', sc.center) + sub('db.speed', sc.speed) + sub('db.spray', sc.spray) + '</div>';
     }
     // --- pay card ---
@@ -216,8 +253,9 @@
       prow(t('db.time'), rep.timeBonus);
       prow(t('db.land'), rep.landingBonus);
       prow(t('db.streak'), rep.streakBonus);
-      if (rep.extras) prow(t('db.feat') + ' · mail / frames / lift', rep.extras);
+      if (rep.extras) prow(t('db.extras'), rep.extras);
       if (rep.featBonus) prow(t('db.feat'), rep.featBonus);
+      if (rep.dailyBonus) prow(t('db.daily'), rep.dailyBonus);
     }
     var rivalRow = '';
     if (rep.rival) rivalRow = '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip ' + (rep.rival.win ? 'mint' : 'crim') + '">' + t('hud.rivalName') + (rep.rival.win ? ' · WIN' : ' · LOSS') + '</span><span class="chip">' + EW.fmtTime(rep.rival.finishTime || rep.time) + '</span></div>';
@@ -400,7 +438,7 @@
   /* ======================================================================
      SCREEN SWITCHING, EVENTS, TOASTS, SCALING
      ====================================================================== */
-  var IDS = { title: 's-title', board: 's-board', hangar: 's-hangar', settings: 's-settings', paused: 's-pause', debrief: 's-debrief' };
+  var IDS = { title: 's-title', board: 's-board', hangar: 's-hangar', logbook: 's-logbook', settings: 's-settings', paused: 's-pause', debrief: 's-debrief' };
   function show(name, arg) {
     Object.keys(IDS).forEach(function (k) { var el = $(IDS[k]); if (el) el.classList.add('hidden'); });
     UI.current = name || 'none';
@@ -410,6 +448,7 @@
     else if (name === 'title') renderTitle();
     else if (name === 'board') renderBoard();
     else if (name === 'hangar') renderHangar();
+    else if (name === 'logbook') renderLogbook();
     else if (name === 'settings') renderSettings();
     else if (name === 'paused') renderPause();
     $(IDS[name]).classList.remove('hidden');
@@ -442,6 +481,7 @@
     switch (act) {
       case 'select': app.selectContract(parseInt(el.getAttribute('data-i'), 10) || 0); break;
       case 'start': app.startSelected(); break;
+      case 'daily': app.startDaily(); break;
       case 'fly': app.startContract(parseInt(el.getAttribute('data-i'), 10) || 0); break;
       case 'screen': app.openScreen(el.getAttribute('data-s')); break;
       case 'refit':
