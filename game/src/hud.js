@@ -21,6 +21,12 @@
     if (stroke !== false) { c.strokeStyle = stroke || LN; c.lineWidth = lw || 1.5; c.stroke(); }
   }
   function txt(c, s, x, y, f, col, al) { c.font = f; c.fillStyle = col; c.textAlign = al || 'left'; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); }
+  /* truncate with a real ellipsis using the font that is about to be drawn */
+  function fitText(c, s, maxW) {
+    if (c.measureText(s).width <= maxW) return s;
+    while (s.length > 2 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return s.replace(/[\s,;:.-]+$/, '') + '…';
+  }
   function fnt(w, s) { return w + ' ' + s + 'px ' + F; }
   function distStr(m) { return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.max(0, Math.round(m)) + ' m'; }
   function gateName(g) { var k = { photo: 'hud.frame', mail: 'hud.mail', thermal: 'hud.thermal', slalom: 'hud.slalom' }[g.type] || 'hud.ring'; return EW.t(k) + ' ' + (g.i + 1) + '/' + (g._tot || 0); }
@@ -216,7 +222,7 @@
       [EW.t('hud.flap'), fl.flaps === 0 ? '0°' : fl.flaps === 0.5 ? '15°' : '30°', fl.flaps > 0 ? 1 : 0, 0],
       [fl.onWater ? EW.t('hud.water') : EW.t('hud.air'), fl.onWater ? '●' : '▲', 2, 2],
       [EW.t('hud.dmg'), Math.round(EW.clamp(fl.damage, 0, 100)) + '%', fl.damage > 20 ? 1 : 0, fl.damage > 55 ? 3 : 0],
-      [EW.t('hud.lift'), fl.inThermal ? '+' + fl.thermalLift.toFixed(1) : '—', fl.inThermal ? 2 : 0, 0]
+      [EW.t('hud.lift'), fl.inThermal ? '+' + fl.thermalLift.toFixed(1) : (g.sortie.thermalCash ? '+$' + g.sortie.thermalCash : '—'), fl.inThermal ? 2 : (g.sortie.thermalCash ? 1 : 0), 0]
     ];
     for (var i = 0; i < 4; i++) {
       var it = items[i], cx = x0 + 8 + i * 88, cw = 84, warn = it[3] === 3, good = it[2] === 2, on = it[2] === 1;
@@ -243,7 +249,7 @@
     var fl = g.fl, so = g.sortie;
     if (so.phase !== 'landing' || so.status === 'done' || fl.crash) return;
     var ck = g.camMode === 'cockpit', L = so.endDock.lane, dz = L.aimZ - fl.z, ideal = Math.max(0, dz) * 0.063 + 1.4, dev = fl.y - ideal, off = fl.x - Wd.riverX(fl.z);
-    var w = 256, h = 106, x = ck ? W / 2 - w / 2 : 618, y = ck ? 450 : 548;
+    var w = 256, h = 106, x = W / 2 - w / 2, y = ck ? 450 : 142;
     panel(c, x, y, w, h, 12, 'rgba(7,36,48,0.92)', 'rgba(255,179,71,0.68)', 1.7);
     txt(c, EW.t('hud.landing') + ' · ' + EW.t(so.endDock.nameKey).toUpperCase(), x + 12, y + 19, fnt(800, 11.5), '#ffcf8a');
     var b0 = x + 84, mid = b0 + 62, bw = 124;
@@ -263,21 +269,37 @@
 
   function rivalBar(c, g) {
     var so = g.sortie; if (!so.rival) return;
-    var gap = so.rival.gap || 0, x = 18, y = 118, w = 252, h = 56, lead = gap <= 0;
-    panel(c, x, y, w, h, 12, GL, 'rgba(255,122,104,0.5)', 1.5);
+    var gap = so.rival.gap || 0, x = 18, y = 118, w = 252, lead = gap <= 0;
+    if (so.gp) {
+      // Ember Grand Prix strip: checkpoint progress + live split delta vs VESPER's ghost
+      var h = 64, ld = so.gpLastDelta, by = y + 47, bx = x + 12, bw = w - 24, fill = EW.clamp(Math.abs(gap) / 320, 0.04, 1) * (bw / 2 - 2);
+      panel(c, x, y, w, h, 12, GL, 'rgba(255,196,120,0.62)', 1.5);
+      txt(c, '🏆 ' + EW.t('gp.title'), x + 12, y + 19, fnt(800, 11.5), '#ffd88f');
+      txt(c, EW.t('gp.cp', { n: Math.min(so.hits, so.totalGates), t: so.totalGates }), x + w - 12, y + 19, fnt(800, 12), C2, 'right');
+      var dcol = ld === null || ld === undefined ? '#ffe2b4' : ld <= 0 ? MT : '#ffb2a6';
+      var dtxt = ld === null || ld === undefined ? EW.t('gp.even') : ld <= 0 ? EW.t('gp.ahead', { d: Math.abs(ld).toFixed(2) }) : EW.t('gp.behind', { d: Math.abs(ld).toFixed(2) });
+      c.font = fnt(800, 13); dtxt = fitText(c, dtxt, w - 118);
+      txt(c, dtxt, x + 12, y + 38, fnt(800, 13), dcol);
+      txt(c, EW.t('hud.rivalName') + ' ' + (lead ? '+' : '−') + (Math.abs(gap) / 1000).toFixed(2) + ' km', x + w - 12, y + 38, fnt(800, 11), lead ? MT : '#ffb2a6', 'right');
+      panel(c, bx, by, bw, 8, 4, 'rgba(4,24,34,0.8)', 'rgba(255,214,160,0.22)', 1);
+      var mid = bx + bw / 2;
+      rr(c, lead ? mid - fill : mid, by + 1.5, fill, 5, 2.5); c.fillStyle = lead ? MT : '#ff6a5a'; c.fill();
+      c.strokeStyle = 'rgba(255,236,204,0.8)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(mid, by - 2); c.lineTo(mid, by + 10); c.stroke();
+      return;
+    }
+    var h2 = 56, by2 = y + 32, bx2 = x + 14, bw2 = w - 28, mid2 = bx2 + bw2 / 2, fill2 = EW.clamp(Math.abs(gap) / 320, 0.03, 1) * (bw2 / 2 - 2);
+    panel(c, x, y, w, h2, 12, GL, 'rgba(255,122,104,0.5)', 1.5);
     txt(c, EW.t('hud.rivalName'), x + 12, y + 20, fnt(800, 13), '#ff8a78');
     txt(c, (lead ? '+' : '−') + (Math.abs(gap) / 1000).toFixed(2) + ' km', x + w - 12, y + 20, fnt(800, 15), lead ? MT : '#ffb2a6', 'right');
-    var bx = x + 14, bw = w - 28, by = y + 33, mid = bx + bw / 2, fill = EW.clamp(Math.abs(gap) / 320, 0.03, 1) * (bw / 2 - 2);
-    panel(c, bx, by, bw, 10, 5, 'rgba(4,24,34,0.8)', 'rgba(255,214,160,0.22)', 1);
-    rr(c, lead ? mid - fill : mid, by + 2, fill, 6, 3); c.fillStyle = lead ? MT : '#ff6a5a'; c.fill();
-    c.strokeStyle = 'rgba(255,236,204,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(mid, by - 2); c.lineTo(mid, by + 12); c.stroke();
-    txt(c, EW.t('hud.you'), bx, y + 53, fnt(800, 9.5), 'rgba(255,232,200,0.7)');
-    txt(c, EW.t('hud.rivalName') + (so.rival.finished ? ' ✓' : ''), bx + bw, y + 53, fnt(800, 9.5), 'rgba(255,160,146,0.85)', 'right');
+    panel(c, bx2, by2, bw2, 9, 5, 'rgba(4,24,34,0.8)', 'rgba(255,214,160,0.22)', 1);
+    rr(c, lead ? mid2 - fill2 : mid2, by2 + 1.5, fill2, 6, 3); c.fillStyle = lead ? MT : '#ff6a5a'; c.fill();
+    c.strokeStyle = 'rgba(255,236,204,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(mid2, by2 - 2); c.lineTo(mid2, by2 + 11); c.stroke();
     if (so.tauntKey && so.tauntT > 0) {
-      var ts = EW.t(so.tauntKey); c.font = fnt(700, 11);
-      while (c.measureText(ts).width > w - 22 && ts.length > 8) ts = ts.slice(0, -2);
-      panel(c, x, y + h + 5, w, 25, 9, 'rgba(40,14,22,0.84)', 'rgba(255,122,104,0.5)', 1.2);
-      txt(c, ts, x + 11, y + h + 22, fnt(700, 11), '#ffd4c8');
+      var ts = fitText(c, EW.t(so.tauntKey), w - 24);
+      txt(c, ts, x + 12, y + 53, fnt(700, 10.5), '#ffd4c8');
+    } else {
+      txt(c, EW.t('hud.you'), bx2, y + 53, fnt(800, 9.5), 'rgba(255,232,200,0.7)');
+      txt(c, EW.t('hud.rivalName') + (so.rival.finished ? ' ✓' : ''), bx2 + bw2, y + 53, fnt(800, 9.5), 'rgba(255,160,146,0.85)', 'right');
     }
   }
 
@@ -302,8 +324,11 @@
     c.restore();
     var str = label + ' · ' + ds, tw = c.measureText(str).width, py = my - 40; if (py < 110) py = my + 16;
     c.font = fnt(800, 12.5); tw = c.measureText(str).width;
-    panel(c, mx - tw / 2 - 11, py, tw + 22, 25, 12, 'rgba(7,36,48,0.88)', 'rgba(255,179,71,0.6)', 1.3);
-    txt(c, str, mx, py + 17, fnt(800, 12.5), C2, 'center');
+    // landing mode: the guidance panel already names the dock, so keep only the glowing aim marker
+    if (gate) {
+      panel(c, mx - tw / 2 - 11, py, tw + 22, 25, 12, 'rgba(7,36,48,0.88)', 'rgba(255,179,71,0.6)', 1.3);
+      txt(c, str, mx, py + 17, fnt(800, 12.5), C2, 'center');
+    }
     if (so.rival && g.camMode !== 'title') {
       var r = so.rival, rp = R.point(r.x, r.y + 8.5, r.z);
       if (rp.vis && rp.d > 10 && rp.x > 30 && rp.x < W - 30 && rp.y > 110 && rp.y < H - 60) {
@@ -318,22 +343,23 @@
   function radioMsg(c, W, g) {
     var so = g.sortie, rl = so && so.radioLine;
     if (!rl || so.status !== 'flying') return;
-    var ck = g.camMode === 'cockpit', w = ck ? 420 : 320, h = 62, x = ck ? W / 2 - w / 2 : 18, y = ck ? 398 : 470;
+    var ck = g.camMode === 'cockpit', w = ck ? 420 : 252, h = 58, x = ck ? W / 2 - w / 2 : 18, y = ck ? 398 : 474;
     panel(c, x, y, w, h, 11, 'rgba(7,36,48,0.9)', 'rgba(255,179,71,0.62)', 1.5);
-    txt(c, EW.t('radio.label', { n: so.radio ? so.radio.id : 1 }), x + 11, y + 17, fnt(800, 9.5), '#ffcf8a');
-    var words = EW.t(rl.key).split(' '), lines = [], cur = '';
+    txt(c, EW.t('radio.label', { n: so.radio ? so.radio.id : 1 }), x + 11, y + 16, fnt(800, 9.5), '#ffcf8a');
+    var words = EW.t(rl.key).split(' '), lines = [], cur = '', fsz = ck ? 12.5 : 11.5;
     for (var i = 0; i < words.length; i++) {
       var test = cur ? cur + ' ' + words[i] : words[i];
-      c.font = fnt(700, 12.5);
-      if (cur && c.measureText(test).width > w - 24) { lines.push(cur); cur = words[i]; } else cur = test;
+      c.font = fnt(700, fsz);
+      if (cur && c.measureText(test).width > w - 22) { lines.push(cur); cur = words[i]; } else cur = test;
     }
     if (cur) lines.push(cur);
-    if (lines.length > 2) { lines.length = 2; lines[1] = lines[1].slice(0, Math.max(8, lines[1].length - 1)) + '…'; }
-    for (i = 0; i < lines.length; i++) txt(c, lines[i], x + 11, y + 36 + i * 16, fnt(700, 12.5), CR);
+    c.font = fnt(700, fsz);
+    if (lines.length > 2) { lines.length = 2; lines[1] = fitText(c, lines[1] + '…', w - 22); }
+    for (i = 0; i < lines.length; i++) txt(c, lines[i], x + 11, y + 34 + i * 15, fnt(700, fsz), CR);
   }
 
   function warnings(c, W, H, g) {
-    var fl = g.fl, so = g.sortie, t = g.time, y = 116, tw;
+    var fl = g.fl, so = g.sortie, t = g.time, y = (so.phase === 'landing' && g.camMode !== 'cockpit') ? 258 : 116, tw;
     function banner(str, bg, fg, border, blink) {
       if (blink && Math.sin(t * 11) < -0.25) { y += 36; return; }
       c.font = fnt(800, 14.5); tw = c.measureText(str).width;
@@ -359,10 +385,19 @@
     }
     var pm = so.nearMoment && so.nearMoment(fl);
     if (pm && !g.photo && so.status === 'flying') {
-      var pstr = EW.t('hud.photoMoment') + ' · ' + EW.t(pm.key) + ' +$' + pm.bonus; c.font = fnt(800, 13.5); tw = c.measureText(pstr).width;
-      var py = g.camMode === 'cockpit' ? 472 : 552;
-      panel(c, W / 2 - tw / 2 - 20, py, tw + 40, 32, 11, 'rgba(7,36,48,0.9)', 'rgba(255,214,116,0.85)', 1.8);
-      txt(c, pstr, W / 2, py + 21, fnt(800, 13.5), '#ffe3a8', 'center');
+      var pstr = EW.t('hud.photoMoment') + ' · ' + EW.t(pm.key) + ' +$' + pm.bonus; c.font = fnt(800, 12.5); tw = c.measureText(pstr).width;
+      var py = g.camMode === 'cockpit' ? 472 : ((so.phase === 'landing' || fl.inThermal) ? 294 : 140);
+      panel(c, W / 2 - tw / 2 - 18, py, tw + 36, 28, 10, 'rgba(7,36,48,0.9)', 'rgba(255,214,116,0.85)', 1.6);
+      txt(c, pstr, W / 2, py + 19, fnt(800, 12.5), '#ffe3a8', 'center');
+    }
+    // thermal column indicator: live lift + earnings while riding a rising ember column
+    if (fl.inThermal && fl.airborne && !fl.crash && g.camMode !== 'photo') {
+      var tstr = EW.t('hud.thermal') + '  ' + EW.t('hud.thermalRide', { sign: fl.thermalLift >= 0 ? '+' : '', l: fl.thermalLift.toFixed(1), c: EW.fmtMoney(so.thermalCash || 0) });
+      c.font = fnt(800, 12.5); tw = c.measureText(tstr).width;
+      var ty = g.camMode === 'cockpit' ? 408 : ((so.phase === 'landing') ? 258 : 142);
+      panel(c, W / 2 - tw / 2 - 26, ty, tw + 52, 28, 10, 'rgba(8,74,62,0.92)', 'rgba(111,230,189,0.88)', 1.6);
+      c.fillStyle = MT; c.beginPath(); c.moveTo(W / 2 - tw / 2 - 12, ty + 19); c.lineTo(W / 2 - tw / 2 - 3, ty + 8); c.lineTo(W / 2 - tw / 2 + 6, ty + 19); c.closePath(); c.fill();
+      txt(c, tstr, W / 2 + 8, ty + 19, fnt(800, 12.5), '#d6fff1', 'center');
     }
     if (so.status === 'rollout') {
       var str2 = EW.t('hud.rollout', { g: so.landing ? so.landing.grade : 'D' }); c.font = fnt(800, 17); tw = c.measureText(str2).width;

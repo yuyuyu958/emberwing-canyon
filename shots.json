@@ -1,6 +1,6 @@
 [
-  { "name": "1-title.jpg", "query": "?shot=hangar", "title": "Hangar — three-tier Engine / Floats / Paint upgrade shop with live build summary" },
-  { "name": "2-flight.jpg", "query": "?shot=flight", "title": "Flight — Canyon Festival Day with bunting, balloon parade and gold bonus rings" },
-  { "name": "3-landing.jpg", "query": "?shot=landing", "title": "Landing — lantern-lit night return to Coyote Bluff with glideslope and centerline guidance" },
-  { "name": "4-debrief.jpg", "query": "?shot=debrief", "title": "Debrief — Flight Recorder report with Gold medal, logbook entry and radio chapter" }
+  { "name": "1-title.jpg", "query": "?shot=title", "title": "Title — golden-hour hero seaplane with prop blur, dock crew, ember ring and contract board" },
+  { "name": "2-flight.jpg", "query": "?shot=flight", "title": "Flight — clear chase view of EMBERWING threading a glowing ember ring beside VESPER" },
+  { "name": "3-landing.jpg", "query": "?shot=landing", "title": "Landing — low splashdown approach to Ember Falls dock with rooster-tail spray, lit lantern lane and guidance" },
+  { "name": "4-debrief.jpg", "query": "?shot=debrief", "title": "Debrief — Ember Grand Prix race-won flight recorder report with podium, thermal riding and Ember Rider feat" }
 ]

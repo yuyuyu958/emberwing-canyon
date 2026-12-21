@@ -15,7 +15,7 @@
     storm: { key: 'storm', labelKey: 'wx.storm', haze: 0.68, turbulence: 1.0, rain: 1, dusk: 0.22, storm: 1, thermalMul: 0.4, rivalMul: 1.04 },
     night: { key: 'night', labelKey: 'wx.night', haze: 0.14, turbulence: 0.32, rain: 0, dusk: 1, storm: 0, thermalMul: 0.45, rivalMul: 1.03, night: 1 }
   };
-  EW.TYPE_KEY = { rings: 't.rings', mail: 't.mail', splash: 't.splash', thermal: 't.thermal', slalom: 't.slalom', photo: 't.photo', race: 't.race', storm: 't.storm' };
+  EW.TYPE_KEY = { rings: 't.rings', mail: 't.mail', splash: 't.splash', thermal: 't.thermal', slalom: 't.slalom', photo: 't.photo', race: 't.race', storm: 't.storm', gp: 't.gp' };
 
   function riverDist(z1, z2) {
     var a = Math.min(z1, z2), b = Math.max(z1, z2), d = 0, z;
@@ -50,9 +50,21 @@
   });
   EW.contract = function (id) { return EW.Contracts[(id | 0) - 1]; };
 
-  EW.FEATS = ['first', 'streak', 'feather', 'thermal', 'giant', 'postcard', 'dust', 'slalom', 'collector', 'ace'];
-  EW.FEAT_BONUS = { first: 60, streak: 80, feather: 120, thermal: 100, giant: 150, postcard: 90, dust: 110, slalom: 90, collector: 400, ace: 130 };
-  EW.FEAT_ICON = { first: '✦', streak: '◈', feather: '❖', thermal: '♨', giant: '★', postcard: '▣', dust: '☄', slalom: '◉', collector: '✹', ace: '♛' };
+  /* ---------- Ember Grand Prix: timed checkpoint race vs VESPER's ghost plane ---------- */
+  EW.GP_ID = 100;
+  EW.GP_PRIZE = [0, 420, 200, 80];
+  EW.gpContract = function () {
+    var sd = W.docks[0], ed = W.docks[2], dm = riverDist(sd.lane.z0, ed.lane.aimZ);
+    return {
+      id: EW.GP_ID, isGP: true, type: 'gp', n: 7, start: 0, end: 2, pay: 1200, diff: 3, windFrom: 185, windKt: 8, weather: 'golden',
+      cargo: 0, rivalSpeed: 35.2, thermalMul: 1.1, nameKey: 'gp.name', descKey: 'gp.desc', typeKey: 't.gp',
+      startDock: sd, endDock: ed, distM: dm, distKm: Math.round(dm / 10) / 100, par: Math.round(dm / 36 + 18), nightReturn: false
+    };
+  };
+
+  EW.FEATS = ['first', 'streak', 'feather', 'thermal', 'giant', 'postcard', 'dust', 'slalom', 'collector', 'ace', 'updraft'];
+  EW.FEAT_BONUS = { first: 60, streak: 80, feather: 120, thermal: 100, giant: 150, postcard: 90, dust: 110, slalom: 90, collector: 400, ace: 130, updraft: 110 };
+  EW.FEAT_ICON = { first: '✦', streak: '◈', feather: '❖', thermal: '♨', giant: '★', postcard: '▣', dust: '☄', slalom: '◉', collector: '✹', ace: '♛', updraft: '▲' };
   EW.LIVERY_COST = { sunset: 0, crimson: 260, teal: 260, storm: 420 };
   EW.REFIT_COST = { tanks: 520, engine: 680, floats: 500, lamps: 380, vario: 420 };
   EW.REFIT_KEYS = ['tanks', 'engine', 'floats', 'lamps', 'vario'];
@@ -114,6 +126,7 @@
             if (!def.achievements || typeof def.achievements !== 'object') def.achievements = {};
             if (!Array.isArray(def.liveries)) def.liveries = ['sunset'];
             if (def.liveries.indexOf('sunset') < 0) def.liveries.unshift('sunset');
+            if (!def.gp || typeof def.gp !== 'object') def.gp = null;
           }
         }
       } catch (e) { /* storage unavailable: session-only save */ }
@@ -170,7 +183,17 @@
     },
     complete: function (c, rep) {
       var d = this.d, prev = d.completed[c.id], medal = rep.medal || EW.medalOf(rep);
-      d.completed[c.id] = { pay: Math.max(prev ? prev.pay : 0, rep.totalPay), grade: rep.grade !== 'F' ? rep.grade : (prev ? prev.grade : ''), time: prev ? Math.min(prev.time, rep.time) : rep.time, medals: Math.max(prev ? (prev.medals || 0) : 0, medal) };
+      if (c.isGP) {
+        var gp = d.gp || (d.gp = { time: 0, place: 0, prize: 0, runs: 0 });
+        gp.runs = (gp.runs || 0) + 1;
+        if (rep.gp && rep.ok && rep.completed) {
+          if (!gp.time || rep.time < gp.time) gp.time = rep.time;
+          if ((rep.gp.place || 3) < (gp.place || 4)) gp.place = rep.gp.place;
+          gp.prize = Math.max(gp.prize || 0, rep.gp.prize || 0);
+        }
+      } else {
+        d.completed[c.id] = { pay: Math.max(prev ? prev.pay : 0, rep.totalPay), grade: rep.grade !== 'F' ? rep.grade : (prev ? prev.grade : ''), time: prev ? Math.min(prev.time, rep.time) : rep.time, medals: Math.max(prev ? (prev.medals || 0) : 0, medal) };
+      }
       d.money += rep.totalPay; d.totalFlights = (d.totalFlights || 0) + 1;
       d.damage = rep.crash ? Math.min(100, Math.max(d.damage, 82)) : EW.clamp(d.damage + (rep.damageAfter || 0), 0, 100);
       d.log = d.log || [];
@@ -235,6 +258,13 @@
         alt = (c.type === 'storm' ? 0.7 : 1) * alts[i % 10] + 2; if (c.type === 'splash') alt = 18 + i * 8;
         mkGate(gates, c.type === 'storm' ? 'storm' : 'rings', z, W.riverX(z) + lat[i % 10] * w, alt, 12, 12, lm);
       }
+    } else if (c.type === 'gp') {
+      // Grand Prix: seven generous checkpoint rings along the whole run
+      var glat = [0.20, -0.24, 0.04, -0.16, 0.26, -0.08, 0.14], galt = [25, 20, 31, 19, 28, 22, 27];
+      for (i = 0; i < c.n; i++) {
+        z = zA + (zB - zA) * i / Math.max(c.n - 1, 1); w = W.riverHalf(z);
+        mkGate(gates, 'rings', z, W.riverX(z) + glat[i % 8] * w, galt[i % 8] + 2, 13, 13, lm);
+      }
     } else if (c.type === 'mail') {
       for (i = 0; i < W.towns.length; i++) { var t = W.towns[i]; if (t.z > sd.z + 160 && t.z < ed.z - 150) mkGate(gates, 'mail', t.z, t.x - t.side * 16, t.h + 26, 13, 13, lm); }
     } else if (c.type === 'thermal') {
@@ -273,14 +303,24 @@
     this.festival = opts.festival === true || EW.isFestivalDay() || c.id === 5 || c.id === 11;
     this.bonusRings = this.festival ? this._buildBonusRings() : [];
     this.nightReturn = !!c.nightReturn;
-    this.radio = EW.radioChapterFor(c.id); this.radioIdx = 0; this.radioLine = null;
+    this.gp = !!c.isGP;
+    this.gpSplits = []; this.gpLastDelta = null; this.gpGhostSplits = []; this.gpPlace = 0; this.gpPrize = 0;
+    this.thermalRide = 0; this.thermalCash = 0; this._thT = 0; this._updraftSaid = false;
+    this.radio = this.gp ? null : EW.radioChapterFor(c.id); this.radioIdx = 0; this.radioLine = null;
     this.radioTimes = [2.2, 9.5, 17.5];
     this.squallT = 18 + (c.id % 4) * 1.5 - (this.weather.storm ? 4 : 0);
     this.squallWarn = false; this.squallActive = false; this.squallX = 0; this.squallZ = 0; this.squallVy = 0; this.squallN = 0;
     this.tauntKey = null; this.tauntT = 0; this.tauntIdx = 0; this.tauntCool = 4.5;
-    if (this.type === 'race') this._buildRival(opts);
+    if (this.type === 'race' || this.gp) { this._buildRival(opts); if (this.gp) this._buildGhostSplits(); }
   }
   EW.Sortie = Sortie;
+  /* VESPER's ghost pace: target arrival time at each GP checkpoint */
+  Sortie.prototype._buildGhostSplits = function () {
+    if (!this.rival) return;
+    var segs = this.rival.route.segs, acc = 0, spd = (this.c.rivalSpeed || 35) * this.weather.rivalMul;
+    this.gpGhostSplits = [];
+    for (var i = 0; i < this.gates.length; i++) { acc += segs[i] ? segs[i].len : 0; this.gpGhostSplits.push(3.0 + acc / spd); }
+  };
   Sortie.prototype._buildPhotoMoments = function () {
     var z0 = this.startDock.lane.z0 + 80, z1 = this.endDock.lane.aimZ - 70, i, cand = [];
     if (z1 - z0 < 160) { z0 = Math.min(this.startDock.lane.z0, this.endDock.lane.aimZ) + 40; z1 = Math.max(this.startDock.lane.z0, this.endDock.lane.aimZ) - 40; }
@@ -371,7 +411,14 @@
       this.addEvent('bad', k, {});
     }
     g.result = hit ? 'hit' : 'miss';
-    if (hit) { this.hits++; this.bonusCash += bonus; g.bonus = bonus; } else { this.missed++; this.streak = 0; this.mult = 1; }
+    if (hit) {
+      this.hits++; this.bonusCash += bonus; g.bonus = bonus;
+      if (this.gp && this.gpGhostSplits.length) {
+        var ghost = this.gpGhostSplits[g.i], delta = this.timer - ghost;
+        this.gpLastDelta = delta; this.gpSplits.push({ i: g.i, t: this.timer, delta: delta });
+        this.addEvent(delta <= 0 ? 'good' : 'info', 'ev.gpSplit', { n: g.i + 1, d: (delta <= 0 ? '−' : '+') + Math.abs(delta).toFixed(2) });
+      }
+    } else { this.missed++; this.streak = 0; this.mult = 1; }
     if (++this.gateIdx >= this.totalGates) {
       this.phase = 'landing';
       if (this.nightReturn) this.addEvent('good', 'ev.nightReturn', { dock: EW.t(this.endDock.nameKey) });
@@ -543,6 +590,18 @@
       }
     }
     if (this.status === 'flying') {
+      // thermal columns: riding a rising ember column earns cash and the updraft feat
+      if (fl.inThermal && fl.airborne && !fl.crash) {
+        this.thermalRide += dt; this._thT += dt;
+        while (this._thT >= 0.5) {
+          this._thT -= 0.5;
+          if (this.thermalCash < 120) { this.thermalCash += 8; this.bonusCash += 8; }
+        }
+        if (!this._updraftSaid && this.thermalRide >= 2.0) {
+          this._updraftSaid = true;
+          this.addEvent('good', 'ev.updraft', {});
+        }
+      } else this._thT = 0;
       if (this.radio && this.radioIdx < this.radio.lines.length && this.timer >= (this.radioTimes[this.radioIdx] || 999)) {
         var rline = this.radio.lines[this.radioIdx];
         this.radioLine = { key: rline, n: this.radioIdx + 1, total: this.radio.lines.length, t: 7.5 };
@@ -575,7 +634,7 @@
     if (fl && isFinite(fl.x) && isFinite(fl.z)) this.samples.push({ t: this.timer, x: fl.x, z: fl.z, alt: Math.max(0, fl.y || 0), spd: fl.v || 0 });
     if (this.samples.length < 2) this.samples.push({ t: this.timer + 0.1, x: fl ? fl.x : 0, z: fl ? fl.z : 0, alt: 0, spd: 0 });
     var completed = !cause && !this.earlyLanding, hitRatio = total ? this.hits / total : 1;
-    var base, timeBonus = 0, landingBonus = 0, streakBonus = 0, extras = cause ? 0 : this.bonusCash, featBonus = 0, feats = [];
+    var base, timeBonus = 0, landingBonus = 0, streakBonus = 0, thermalBonus = 0, gpPlace = 0, gpPrize = 0, extras = cause ? 0 : this.bonusCash, featBonus = 0, feats = [];
     if (cause) base = Math.round(c.pay * 0.25);
     else {
       base = Math.round(c.pay * (completed ? 0.55 + 0.45 * hitRatio : 0.25));
@@ -584,8 +643,17 @@
         streakBonus = Math.round(c.pay * 0.06 * Math.max(0, this.maxStreak - 1));
       }
       if (this.landing) landingBonus = this.landing.bonus;
+      thermalBonus = this.thermalCash;
+      if (thermalBonus) extras = Math.max(0, extras - thermalBonus);
+      if (this.gp) {
+        var beatRival = !(this.rival && this.rival.finished && this.rival.finishTime < this.timer);
+        gpPlace = !completed ? 3 : beatRival ? 1 : (this.timer <= c.par * 1.2 ? 2 : 3);
+        gpPrize = completed ? (EW.GP_PRIZE[gpPlace] || 0) : 0;
+        if (completed) this.addEvent(gpPlace === 1 ? 'good' : 'info', 'ev.gpPodium', { p: gpPlace });
+        this.gpPlace = gpPlace; this.gpPrize = gpPrize;
+      }
     }
-    var owned = opts.demo ? {} : (d.feats || {});
+    var owned = opts.demo ? (opts.owned || {}) : (d.feats || {});
     function grant(id) {
       if (owned[id]) return;
       owned[id] = true;
@@ -596,6 +664,7 @@
     if (!cause) {
       if (completed) grant('first');
       if (this.maxStreak >= 5) grant('streak');
+      if (this.thermalRide >= 2.0) grant('updraft');
       if (this.landing && this.landing.grade === 'S') grant('feather');
       if (fl && fl.engOffLift >= 20) grant('thermal');
       if (rivalWon && completed) grant('giant');
@@ -622,8 +691,8 @@
       causeDescKey: cause ? 'crash.' + cause + '.desc' : null, completed: completed, grade: cause ? 'F' : (this.landing ? this.landing.grade : 'D'),
       gradeScore: this.landing ? this.landing.total : 0, landing: this.landing, scores: this.landing ? this.landing.scores : null, time: this.timer, par: c.par,
       hits: this.hits, totalGates: total, missed: this.missed, earlyLanding: this.earlyLanding, diverted: this.diverted, maxStreak: this.maxStreak, mult: this.mult,
-      photoHits: this.photoHits, base: base, timeBonus: timeBonus, landingBonus: landingBonus, streakBonus: streakBonus, extras: extras, featBonus: featBonus,
-      totalPay: base + timeBonus + landingBonus + streakBonus + extras + featBonus + dailyBonus, feats: feats, events: this.events.slice(), samples: this.samples.slice(),
+      photoHits: this.photoHits, base: base, timeBonus: timeBonus, landingBonus: landingBonus, streakBonus: streakBonus, extras: extras, thermalBonus: thermalBonus, gp: this.gp ? { place: gpPlace, prize: gpPrize, splits: this.gpSplits.slice(), lastDelta: this.gpLastDelta } : null, featBonus: featBonus,
+      totalPay: base + timeBonus + landingBonus + streakBonus + extras + thermalBonus + gpPrize + featBonus + dailyBonus, feats: feats, events: this.events.slice(), samples: this.samples.slice(),
       gates: this.gates.map(function (g) { return { x: g.x, z: g.z, y: g.y, type: g.type, result: g.result, i: g.i }; }),
       rival: this.rival ? { win: this.rivalWin, finishTime: this.rival.finishTime, time: this.timer } : null, engineOffLift: fl ? fl.engOffLift : 0,
       damageAfter: cause ? 100 : (fl ? EW.clamp(fl.damage, 0, 100) : 0), fuelLeft: fl ? fl.fuel : 0, maxAlt: 0, maxSpd: 0, date: dateStr, demo: !!opts.demo,
@@ -638,19 +707,27 @@
       if (this.samples[i].spd > this.report.maxSpd) this.report.maxSpd = this.samples[i].spd;
     }
     this.report.medal = EW.medalOf(this.report);
-    if (!opts.demo) this.report.next = EW.Save.nextContracts(c.id, 2);
+    this.report.logEntry = { date: dateStr, contractId: c.id, nameKey: c.nameKey, grade: this.report.grade, pay: this.report.totalPay, time: this.report.time, medal: this.report.medal, daily: !!this.daily, ok: this.report.ok, gp: !!this.gp };
+    if (!opts.demo) this.report.next = EW.Save.nextContracts(c.isGP ? 0 : c.id, 2);
     return this.report;
   };
 
   /* staged flight-recorder report for ?shot=debrief (built by the real report code) */
-  EW.makeStagedReport = function (contractId) {
-    var c = EW.contract(contractId || 1), s = new Sortie(c, { difficulty: 'standard' }), sp = s.spawn(), rnd = EW.rng(4242), i, g;
+  EW.makeStagedReport = function (contractId, opts) {
+    opts = opts || {};
+    var gp = opts.gp === true, c = gp ? EW.gpContract() : EW.contract(contractId || 1), s = new Sortie(c, { difficulty: 'standard' }), sp = s.spawn(), rnd = EW.rng(4242), i, g;
     s.hits = 0; s.missed = 0; s.maxStreak = 0; s.streak = 0; s.bonusCash = 0;
+    if (gp) { s.thermalRide = 4.6; s.thermalCash = 64; s.bonusCash = 64; s.timer = 76.4; }
     for (i = 0; i < s.gates.length; i++) {
       g = s.gates[i]; var hit = i !== 3; g.resolved = true; g.result = hit ? 'hit' : 'miss';
       if (hit) { s.hits++; s.streak++; s.maxStreak = Math.max(s.maxStreak, s.streak); } else { s.missed++; s.streak = 0; }
     }
-    s.phase = 'landing'; s.gateIdx = s.totalGates; s.timer = 42.6; s.mult = 1.2; s.earlyLanding = false;
+    s.phase = 'landing'; s.gateIdx = s.totalGates; if (!gp) s.timer = 42.6; s.mult = 1.2; s.earlyLanding = false;
+    if (gp) {
+      s.gpSplits = [{ i: 0, t: 15.8, delta: -0.42 }, { i: 1, t: 24.6, delta: -0.28 }, { i: 2, t: 33.1, delta: 0.35 }, { i: 3, t: 42.4, delta: -0.12 }, { i: 4, t: 51.0, delta: -0.55 }, { i: 5, t: 60.2, delta: 0.18 }, { i: 6, t: 69.1, delta: -0.31 }];
+      s.gpLastDelta = -0.31;
+      if (s.rival) { s.rival.finished = true; s.rival.finishTime = 78.1; }
+    }
     var pts = [{ x: sp.x, y: 0, z: sp.z, v: 0 }];
     for (i = 0; i < s.gates.length; i++) {
       g = s.gates[i];
@@ -665,7 +742,13 @@
       alt = a.y + (b.y - a.y) * sm; if (seg === 0) alt = Math.min(b.y, f * f * b.y * 1.15);
       s.samples.push({ t: T * k / 88, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, alt: Math.max(0, alt), spd: Math.max(0, a.v + (b.v - a.v) * f) });
     }
-    s.events = [
+    s.events = gp ? [
+      { t: 3.8, kind: 'good', key: 'ev.liftoff', vars: {} }, { t: 15.8, kind: 'good', key: 'ev.gpSplit', vars: { n: 1, d: '−0.42' } },
+      { t: 24.6, kind: 'good', key: 'ev.gpSplit', vars: { n: 2, d: '−0.28' } }, { t: 33.1, kind: 'info', key: 'ev.gpSplit', vars: { n: 3, d: '+0.35' } },
+      { t: 42.4, kind: 'good', key: 'ev.gpSplit', vars: { n: 4, d: '−0.12' } }, { t: 46.5, kind: 'good', key: 'ev.updraft', vars: {} },
+      { t: 51.0, kind: 'good', key: 'ev.gpSplit', vars: { n: 5, d: '−0.55' } }, { t: 60.2, kind: 'info', key: 'ev.gpSplit', vars: { n: 6, d: '+0.18' } },
+      { t: 69.1, kind: 'good', key: 'ev.gpSplit', vars: { n: 7, d: '−0.31' } }, { t: 75.6, kind: 'good', key: 'ev.touchdown', vars: { g: 'A', b: 115 } }
+    ] : [
       { t: 3.8, kind: 'good', key: 'ev.liftoff', vars: {} }, { t: 9.9, kind: 'good', key: 'ev.ring', vars: { n: 1, t: 6, m: '1.1' } },
       { t: 15.6, kind: 'good', key: 'ev.ring', vars: { n: 2, t: 6, m: '1.2' } }, { t: 21.0, kind: 'good', key: 'ev.ring', vars: { n: 3, t: 6, m: '1.3' } },
       { t: 25.4, kind: 'bad', key: 'ev.ringMiss', vars: {} }, { t: 29.6, kind: 'good', key: 'ev.ring', vars: { n: 5, t: 6, m: '1.1' } },
@@ -677,9 +760,10 @@
       dockId: s.endDock.id, dockKey: s.endDock.nameKey, grade: sc.grade, total: Math.round(sc.total), inLane: true, dz: ldz, dev: ldev, sink: lsink, speed: lspd,
       roll: lroll, pitch: lp, time: 41.9, scores: sc.scores, bonus: Math.round(EW.GRADE_BONUS[sc.grade]), x: W.riverX(az + ldz) + ldev, z: az + ldz
     };
-    var rep = s.finish({ engOffLift: 0, fuel: 17.5, damage: 6 }, null, { demo: true });
-    rep.next = [2, 6];
-    rep.logEntry = { date: rep.date, contractId: c.id, nameKey: c.nameKey, grade: rep.grade, pay: rep.totalPay, time: rep.time, medal: rep.medal, daily: false, ok: true };
+    var rep = s.finish({ engOffLift: 0, fuel: 17.5, damage: 6 }, null, { demo: true, owned: gp ? { first: true } : {} });
+    rep.next = gp ? [6, 9] : [2, 6];
+    rep.logEntry = { date: rep.date, contractId: c.id, nameKey: c.nameKey, grade: rep.grade, pay: rep.totalPay, time: rep.time, medal: rep.medal, daily: false, ok: true, gp: gp };
     return rep;
   };
+  EW.makeGPStagedReport = function () { return EW.makeStagedReport(0, { gp: true }); };
 })();

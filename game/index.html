@@ -276,9 +276,24 @@ h1.logo .wing{color:#fff4de}
 .rcard{position:relative;border-radius:14px;padding:11px 14px 10px;overflow:hidden;
   background:linear-gradient(180deg,rgba(19,64,80,.82),rgba(7,32,44,.9));border:1.5px solid rgba(255,214,160,.26);
   box-shadow:0 8px 22px rgba(0,0,0,.2)}
-.rcard h3{margin:0 0 6px;font:800 11.5px/1 'Segoe UI',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ffcf8a;
-  display:flex;justify-content:space-between;align-items:center}
-.rcard h3 span{letter-spacing:.04em;color:#f0cfa4;font-weight:700;text-transform:none}
+.rcard h3{margin:0 0 6px;font:800 11px/1 'Segoe UI',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#ffcf8a;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap}
+.rcard h3 span{letter-spacing:.03em;color:#f0cfa4;font-weight:700;text-transform:uppercase;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;font-size:10.5px}
+.pay-row{padding:2.5px 0;font-size:12.5px;line-height:1.15}
+.pay-total{margin-top:4px;padding-top:4px}
+.pay-total b{font-size:26px}
+.feat-list{gap:4px;max-height:174px}
+.feat{padding:4px 8px}
+.ev-list{gap:2px;max-height:172px}
+.ev{font-size:11px;line-height:1.25}
+.podium-row{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;align-items:center}
+.podium{display:inline-flex;align-items:center;gap:5px;font:700 11px/1 'Segoe UI',sans-serif;padding:4px 7px;border-radius:6px;
+  background:rgba(255,240,210,.08);border:1px solid rgba(255,214,160,.22);color:#ffe9ca;white-space:nowrap}
+.podium b{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:900 10px/1 Georgia,serif;color:#3a1709;background:linear-gradient(180deg,#ffe6a8,#ffb347)}
+.podium.p1{border-color:rgba(255,196,90,.75);background:rgba(255,179,71,.18);color:#fff2d0}
+.podium.p2 b{background:linear-gradient(180deg,#eef3f8,#aebccb)}
+.podium.p3 b{background:linear-gradient(180deg,#e8b08a,#b26a44)}
+.podium-badge{font:800 10.5px/1 'Segoe UI',sans-serif;letter-spacing:.06em;color:#ffe29a;margin-left:auto}
 .rcard canvas{display:block;border-radius:8px}
 .log-mini-wrap{min-height:58px}
 .lb-mini{padding:4px 7px;border-radius:9px;background:rgba(255,240,210,.06);border:1px solid rgba(255,214,160,.2)}
@@ -336,7 +351,7 @@ h1.logo .wing{color:#fff4de}
 .crash-box h4{margin:0 0 5px;font:800 11.5px/1 'Segoe UI',sans-serif;letter-spacing:.24em;color:#ffc0b2}
 .crash-box .ct{font-family:Georgia,serif;font-size:26px;font-weight:900;color:#fff0e4;line-height:1.08}
 .crash-box .cd{font:600 13px/1.42 'Segoe UI',sans-serif;color:#ffe0d2;margin-top:7px}
-#toast{position:absolute;left:50%;top:118px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;
+#toast{position:absolute;left:50%;top:200px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;
   pointer-events:none;z-index:5}
 .toast{font:800 15px/1 'Segoe UI',sans-serif;letter-spacing:.08em;color:#3a1709;padding:9px 18px;border-radius:999px;
   background:linear-gradient(180deg,#ffe2a4,#ffb04a);box-shadow:0 8px 22px rgba(0,0,0,.4);animation:toastIn 2.4s ease forwards}
@@ -344,6 +359,13 @@ h1.logo .wing{color:#fff4de}
 .toast.bad{background:linear-gradient(180deg,#ffb7a8,#e2574a);color:#fff5ea}
 .toast.ach{background:linear-gradient(180deg,#fff1bd,#ffb347 58%,#e8573a);color:#351508;border:1.5px solid rgba(255,246,220,.8);
   box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 26px rgba(255,179,71,.55);letter-spacing:.12em}
+.rcard h3 span{letter-spacing:.03em;color:#f0cfa4;font-weight:700;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;font-size:10.5px;text-transform:none}
+.feat .fd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feat-list{gap:4px;max-height:176px}
+.feat{padding:4px 8px}
+.ev-list{gap:2px;max-height:172px}
+.ev{font-size:11px;line-height:1.22}
+.podium-row{margin-top:5px}
 @keyframes toastIn{0%{opacity:0;transform:translateY(-10px) scale(.94)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 </style>
 </head>

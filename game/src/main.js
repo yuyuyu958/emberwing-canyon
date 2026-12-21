@@ -20,6 +20,9 @@
   var keys = {};
   var mouse = { dragging: false, lx: 0, ly: 0, ox: 0, oy: 0 };
   var rig = { x: 0, y: 0, z: 0, cyaw: 0, cpitch: 0, croll: 0, ready: false, photoAng: 2.4, photoEl: 0.24, photoDist: 21 };
+  var CAM_D = 14.8, CAM_S = 2.9, CAM_U = 4.6, CAM_FOV = 56;
+  /* Title scene weather: calm golden light with a soft post-squall rainbow */
+  var TITLE_WX = { key: 'golden', labelKey: 'wx.golden', haze: 0.08, turbulence: 0.12, rain: 0, dusk: 0.04, storm: 0, thermalMul: 1, rivalMul: 1, rainbow: 1 };
   var app = (EW.app = {
     mode: 'title', flight: null, sortie: null, rival: null, hero: null, time: 0, lastFrame: 0, acc: 0,
     photo: false, staged: false, finishing: false, finishTimer: 0, shake: 0, flash: 0, curIdx: 0,
@@ -45,14 +48,15 @@
   function heroCam(t) {
     var yaw = 196 * PI / 180 + Math.sin(t * 0.19) * 0.014;
     var fx = Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = Math.sin(yaw);
-    var p = app.hero.plane, dist = 15.4, side = 4.7, up = 4.25;
+    // pulled back so the whole seaplane sits beside the contract board with dock life in the gap
+    var p = app.hero.plane, dist = 21.6, side = 4.9, up = 4.7;
     return {
-      x: p.x - fx * dist - rx * side + Math.sin(t * 0.31) * 0.12, y: up + Math.sin(t * 0.8) * 0.07,
-      z: p.z - fz * dist - rz * side, yaw: yaw, pitch: -0.052 + Math.sin(t * 0.37) * 0.004, roll: Math.sin(t * 0.43) * 0.004, fov: 55
+      x: p.x - fx * dist - rx * side + Math.sin(t * 0.31) * 0.1, y: up + Math.sin(t * 0.8) * 0.06,
+      z: p.z - fz * dist - rz * side, yaw: yaw, pitch: -0.058 + Math.sin(t * 0.37) * 0.003, roll: Math.sin(t * 0.43) * 0.004, fov: 50
     };
   }
   function enterTitle() {
-    app.mode = 'title'; app.flight = null; app.sortie = null; app.rival = null; app.photo = false;
+    app.mode = 'title'; app.flight = null; app.sortie = null; app.rival = null; app.photo = false; app.isGP = false;
     app.finishing = false; app.staged = false; app.shake = 0; app.hud.camMode = 'chase'; app.hud.bigMap = false;
     app.hero = makeHero();
     rig.ready = false; mouse.ox = 0; mouse.oy = 0;
@@ -64,15 +68,11 @@
   /* ======================================================================
      STARTING A SORTIE
      ====================================================================== */
-  app.startContract = function (idx, opts) {
-    idx = EW.clamp(idx | 0, 0, 11);
+  function beginSortie(c, idx, opts) {
     opts = opts || {};
-    if (!EW.Save.isUnlocked(idx)) { EW.UI.toast(EW.t('board.locked', { n: 3 }), 'bad'); return; }
-    var c = EW.Contracts[idx];
-    EW.Save.d.selected = idx; EW.Save.save();
     clearKeys();
     EW.Audio.init(); EW.Audio.resume();
-    app.curIdx = idx; app.mode = 'flight'; app.photo = false; app.staged = false; app.finishing = false;
+    app.curIdx = idx; app.isGP = !!c.isGP; app.mode = 'flight'; app.photo = false; app.staged = false; app.finishing = false;
     app.hud.camMode = 'chase'; app.hud.bigMap = false; app.flash = 0; app.shake = 0;
     var mods = EW.Save.mods(c.cargo);
     app.flight = new EW.Flight(mods);
@@ -84,6 +84,16 @@
     R.wake.length = 0; R.trail.length = 0; R.parts.forEach(function (p) { p.a = false; });
     EW.UI.show(null);
     if (EW.Save.d.damage > 45) EW.UI.toast(EW.t('hangar.dmgTxt', { d: Math.round(EW.Save.d.damage) }), 'bad');
+  }
+  app.startContract = function (idx, opts) {
+    idx = EW.clamp(idx | 0, 0, 11);
+    if (!EW.Save.isUnlocked(idx)) { EW.UI.toast(EW.t('board.locked', { n: 3 }), 'bad'); return; }
+    EW.Save.d.selected = idx; EW.Save.save();
+    beginSortie(EW.Contracts[idx], idx, opts);
+  };
+  app.startGrandPrix = function () {
+    beginSortie(EW.gpContract(), 0, {});
+    EW.UI.toast(EW.t('gp.title') + ' — ' + EW.t('hud.rivalName'), '');
   };
   app.startSelected = function () {
     var sel = EW.Save.d.selected | 0;
@@ -111,7 +121,7 @@
     if (app.photo) { app.photo = false; mouse.ox = 0; mouse.oy = 0; EW.UI.show(null); return; }
     if (app.mode === 'paused') { app.mode = 'flight'; EW.UI.show(null); clearKeys(); }
   };
-  app.restart = function () { app.startContract(app.curIdx | 0); };
+  app.restart = function () { if (app.isGP) app.startGrandPrix(); else app.startContract(app.curIdx | 0); };
   app.photoFromPause = function () {
     if (app.mode !== 'paused') return;
     app.mode = 'flight'; app.photo = true; rig.photoAng = app.flight.yaw + 2.35; rig.photoEl = 0.24; rig.photoDist = 21;
@@ -259,26 +269,26 @@
     // chase camera: behind, above and slightly left of the plane for a 3/4 hero view
     if (!rig.ready) {
       var f0x = Math.sin(fl.yaw), f0z = -Math.cos(fl.yaw), r0x = Math.cos(fl.yaw), r0z = Math.sin(fl.yaw);
-      rig.x = fl.x - f0x * 16.4 - r0x * 3.9; rig.y = fl.y + 5.35; rig.z = fl.z - f0z * 16.4 - r0z * 3.9;
+      rig.x = fl.x - f0x * CAM_D - r0x * CAM_S; rig.y = fl.y + CAM_U; rig.z = fl.z - f0z * CAM_D - r0z * CAM_S;
       rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; rig.ready = true;
     }
     if (!mouse.dragging) { mouse.ox *= Math.exp(-dt * 1.0); mouse.oy *= Math.exp(-dt * 1.0); }
     var yaw = fl.yaw;
     var fx = Math.sin(yaw), fz = -Math.cos(yaw), rxv = Math.cos(yaw), rzv = Math.sin(yaw);
-    var ddx = fl.x - fx * 16.4 - rxv * 3.9, ddz = fl.z - fz * 16.4 - rzv * 3.9, ddy = fl.y + 5.35 + (fl.onWater ? 0 : Math.min(3, fl.v * 0.02));
+    var ddx = fl.x - fx * CAM_D - rxv * CAM_S, ddz = fl.z - fz * CAM_D - rzv * CAM_S, ddy = fl.y + CAM_U + (fl.onWater ? 0 : Math.min(2.2, fl.v * 0.016));
     var kp = 1 - Math.exp(-dt * 8.5);
     rig.x += (ddx - rig.x) * kp; rig.y += (ddy - rig.y) * kp; rig.z += (ddz - rig.z) * kp;
     var minY = (W.isWater(rig.x, rig.z) ? 1.25 : W.terrainHeight(rig.x, rig.z) + 1.5);
     if (rig.y < minY) rig.y = minY;
     var lyaw = fl.yaw + mouse.ox;
-    var lx = fl.x + Math.sin(lyaw) * 12.0 + rxv * 1.4, lz = fl.z - Math.cos(lyaw) * 12.0 + rzv * 1.4, ly = fl.y + 3.5 + mouse.oy * 7;
+    var lx = fl.x + Math.sin(lyaw) * 11.0 + rxv * 1.2, lz = fl.z - Math.cos(lyaw) * 11.0 + rzv * 1.2, ly = fl.y + 5.0 + mouse.oy * 7;
     var vx = lx - rig.x, vy = ly - rig.y, vz = lz - rig.z, vlen = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
     var cyaw = Math.atan2(vx, -vz), cpitch = Math.asin(EW.clamp(vy / vlen, -1, 1));
     var ks = 1 - Math.exp(-dt * 7.5);
     rig.cyaw = rig.cyaw === undefined ? cyaw : rig.cyaw + EW.angDiff(cyaw, rig.cyaw) * ks;
     rig.cpitch = rig.cpitch === undefined ? cpitch : rig.cpitch + (cpitch - rig.cpitch) * ks;
-    rig.croll += (fl.roll * 0.33 - rig.croll) * (1 - Math.exp(-dt * 5));
-    return { x: rig.x + shx * 4, y: rig.y + shy * 4, z: rig.z, yaw: rig.cyaw + shx, pitch: rig.cpitch + shy, roll: rig.croll + shr, fov: 62 };
+    rig.croll += (fl.roll * 0.36 - rig.croll) * (1 - Math.exp(-dt * 4.2));
+    return { x: rig.x + shx * 4, y: rig.y + shy * 4, z: rig.z, yaw: rig.cyaw + shx, pitch: rig.cpitch + shy, roll: rig.croll + shr, fov: CAM_FOV };
   }
 
   /* ======================================================================
@@ -308,7 +318,7 @@
       hp.rpm = 0.42 + 0.04 * Math.sin(app.time * 2.1);
       R.render({
         mode: 'title', cam: heroCam(app.time), plane: hp, rival: null, sortie: null, time: app.time, dt: dt,
-        weather: EW.WEATHER.golden, palette: pal, camMode: 'title', hero: { noProp: false }, festival: EW.isFestivalDay()
+        weather: TITLE_WX, palette: pal, camMode: 'title', hero: { noProp: false }, festival: EW.isFestivalDay() && !app.staged
       });
       clearHud();
     }
@@ -357,6 +367,7 @@
     if (m === 'title') {
       if (c === 'Enter' || c === 'NumpadEnter') app.startSelected();
       else if (c === 'Tab') app.openScreen('board');
+      else if (c === 'KeyG') app.startGrandPrix();
       else if (c === 'KeyH') app.openScreen('hangar');
       else if (c === 'KeyJ') app.openScreen('logbook');
       else if (c === 'KeyO') app.openScreen('settings');
@@ -365,6 +376,7 @@
     } else if (m === 'board') {
       if (c === 'Enter' || c === 'NumpadEnter') app.startSelected();
       else if (c === 'Escape' || c === 'Tab') app.openScreen('title');
+      else if (c === 'KeyG') app.startGrandPrix();
       else if (c === 'ArrowUp') selectStep(-1);
       else if (c === 'ArrowDown') selectStep(1);
     } else if (m === 'hangar' || m === 'logbook' || m === 'settings') {
@@ -374,7 +386,8 @@
       if (c === 'Enter' || c === 'NumpadEnter') { if (rep && rep.next && rep.next.length) app.startContract(rep.next[0] - 1); else app.openScreen('board'); }
       else if (c === 'Escape') app.openScreen('board');
       else if (c === 'KeyH') app.openScreen('hangar');
-      else if (c === 'KeyR' && rep) app.startContract(rep.contractId - 1);
+      else if (c === 'KeyR' && rep) { if (rep.gp) app.startGrandPrix(); else app.startContract(rep.contractId - 1); }
+      else if (c === 'KeyG') app.startGrandPrix();
     } else if (m === 'paused') {
       if (c === 'Escape') app.resume();
       else if (c === 'KeyR') app.restart();
@@ -435,15 +448,25 @@
     var d = EW.Save.d;
     d.money = 1735; d.totalFlights = 6; d.damage = 6; d.selected = 0; d.fuelLoad = 0.75;
     d.completed = {
-      3: { pay: 560, grade: 'B', time: 38.2 }, 4: { pay: 690, grade: 'A', time: 44.7 },
-      5: { pay: 710, grade: 'A', time: 61.4 }, 8: { pay: 1020, grade: 'B', time: 88.9 }
+      3: { pay: 560, grade: 'B', time: 38.2, medals: 2 }, 4: { pay: 690, grade: 'A', time: 44.7, medals: 2 },
+      5: { pay: 710, grade: 'A', time: 61.4, medals: 3 }, 8: { pay: 1020, grade: 'B', time: 88.9, medals: 1 }
     };
     d.refits = { tanks: 0, engine: 0, floats: 0, lamps: 1, vario: 0 };
     d.upgrades = { engine: 1, floats: 2, paint: 1 }; d.achievements = {};
     d.livery = 'sunset'; d.liveries = ['sunset', 'crimson'];
-    d.feats = { first: true, streak: true, dust: true };
+    d.feats = { first: true, streak: true, dust: true, updraft: true };
+    d.gp = { time: 76.4, place: 1, prize: 420, runs: 2 };
   }
   function clearFx() { R.wake.length = 0; R.trail.length = 0; R.parts.forEach(function (p) { p.a = false; }); R._wakeT = 0; R._exT = 0; R._spT = 0; R._mistT = 0; R._trT = 0; }
+  function clearToasts() { var th = document.getElementById('toast'); if (th) th.innerHTML = ''; }
+  function clearFestival() { W.parade.length = 0; W.bunting.length = 0; }
+  function setBalloons(list) {
+    W.balloons.length = 0;
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      W.balloons.push({ id: i, x: W.riverX(b.z) + b.off, z: b.z, y: b.y, pal: b.pal, R: 13.5, phase: i * 1.71 + 0.4, seed: 3 + i * 13 });
+    }
+  }
   function stageGate(so, type, z, off, y, Rr, result) {
     var s = W.riverSlope(z), nl = Math.sqrt(1 + s * s), nx = s / nl, nz = 1 / nl;
     var g = {
@@ -456,75 +479,74 @@
 
   function setupShotFlight() {
     demoSave(); EW.setLang(EW.Save.d.settings.lang);
+    clearFestival(); clearToasts();
     var c = EW.contract(6);
-    app.curIdx = 5; app.mode = 'flight'; app.photo = false; app.staged = true; app.finishing = false;
+    app.curIdx = 5; app.isGP = false; app.mode = 'flight'; app.photo = false; app.staged = true; app.finishing = false;
     app.hud.camMode = 'chase'; app.hud.bigMap = false; app.flash = 0; app.shake = 0;
     var so = new EW.Sortie(c, { difficulty: 'standard' });
     so.gates = [];
-    stageGate(so, 'rings', -492, -7, 22, 12, 'hit'); stageGate(so, 'rings', -404, 4, 30, 12, 'hit');
-    stageGate(so, 'rings', -208, 8, 27, 12, null); stageGate(so, 'rings', -80, -7, 22, 12, null);
-    stageGate(so, 'rings', 52, 3, 29, 12, null);
-    so.totalGates = 5; so.gateIdx = 2; so.phase = 'gates'; so.hits = 2; so.missed = 0; so.streak = 2; so.maxStreak = 2; so.mult = 1.2;
+    stageGate(so, 'rings', -500, -6, 22, 12, 'hit'); stageGate(so, 'rings', -420, 4, 30, 12, 'hit');
+    stageGate(so, 'rings', -270, 6, 25, 12.5, null); stageGate(so, 'rings', -168, -6, 23, 12, null);
+    stageGate(so, 'rings', -62, 4, 28, 12, null); stageGate(so, 'rings', 46, -3, 23, 12, null);
+    so.totalGates = 6; so.gateIdx = 2; so.phase = 'gates'; so.hits = 2; so.missed = 0; so.streak = 2; so.maxStreak = 2; so.mult = 1.2;
     so.timer = 41.3; so.status = 'flying'; so.bonusCash = 0; so.earlyLanding = false;
-    so.festival = true; so.radio = EW.radioChapterFor(6); so.radioLine = { key: so.radio.lines[0], n: 1, total: 3, t: 7.5 };
-    so.bonusRings = [
-      { i: 0, type: 'festival', _bonus: true, x: W.riverX(-176) - 7, y: 24, z: -176, ux: 1, uz: 0, R: 10.5, capR: 12.5, taken: false, bonus: 90 },
-      { i: 1, type: 'festival', _bonus: true, x: W.riverX(-42) + 9, y: 31, z: -42, ux: 1, uz: 0, R: 10.5, capR: 12.5, taken: false, bonus: 90 }
-    ];
-    so._buildRival({ rivalSpeed: 33 });
+    so.festival = false; so.bonusRings = []; so.radio = null; so.radioLine = null; so.photoMoments = []; so.tauntKey = null; so.tauntT = 0;
+    so.squallWarn = false; so.squallActive = false; so.squallT = 999; so.daily = false;
+    so._buildRival({ rivalSpeed: 34 });
     var fl = new EW.Flight(EW.Save.mods(0.1));
-    var pz = -352, px = W.riverX(pz) + 21;
+    var pz = -352, px = W.riverX(pz) + 19;
     fl.reset({ x: px, y: 26, z: pz, yaw: 0, v: 41, air: true, throttle: 0.82, flaps: 0 });
     var g0 = so.gates[2];
-    fl.yaw = EW.yawTo(g0.x - px, g0.z - pz) + 0.14;
-    fl.pitch = 0.04; fl.roll = 0.03; fl.rpm = 0.86; fl.fuel = 42; fl.temp = 0.56; fl.damage = 4;
+    fl.yaw = EW.yawTo(g0.x - px, g0.z - pz) + 0.13;
+    fl.pitch = 0.03; fl.roll = 0.06; fl.rpm = 0.86; fl.fuel = 42; fl.temp = 0.56; fl.damage = 4;
     fl.hasTakenOff = true; fl.airborne = true; fl.onWater = false; fl.propPhase = 1.4;
     fl.headingDeg = ((fl.yaw * 180 / PI) % 360 + 360) % 360;
-    // VESPER about 70 m ahead on the route
-    var r = so.rival, targetZ = pz - 72, best = 0, bd = 1e9, d;
-    for (d = 0; d <= r.route.total; d += 1.5) {
-      var smp = so._routeSample(d); if (smp.z > pz - 8) continue;
-      var dd = Math.abs(smp.z - targetZ); if (dd < bd) { bd = dd; best = d; }
-    }
-    r.dist = best; var sm2 = so._routeSample(best);
-    r.x = sm2.x + 5.0; r.z = sm2.z + 2; r.y = sm2.y + 2.2; r.yaw = sm2.yaw - 0.05; r.pitch = 0.035; r.roll = -0.44;
-    r.v = 37; r.rpm = 0.9; r.propPhase = 2.1; r.pitchCmd = 0.1; r.rollCmd = -0.4; r.yawCmd = 0.1; r.finished = false;
-    r.playerProg = so._playerProgress(fl); r.gap = r.dist - r.playerProg;
+    // VESPER clearly in frame, 50 m ahead and just right of the next ember ring
+    var r = so.rival, fwx = Math.sin(fl.yaw), fwz = -Math.cos(fl.yaw), rwx = Math.cos(fl.yaw), rwz = Math.sin(fl.yaw);
+    r.x = fl.x + fwx * 50 + rwx * 4.0; r.z = fl.z + fwz * 50 + rwz * 4.0; r.y = 25.5;
+    r.yaw = fl.yaw - 0.03; r.pitch = 0.04; r.roll = -0.36;
+    r.v = 38; r.rpm = 0.9; r.propPhase = 2.1; r.pitchCmd = 0.1; r.rollCmd = -0.35; r.yawCmd = 0.08; r.finished = false;
+    r.playerProg = so._playerProgress(fl); r.gap = 50; r.dist = r.playerProg + 50;
     so.planeHdg = fl.headingDeg;
-    so.daily = true; so.tauntKey = 'taunt.ahead'; so.tauntT = 9; so.squallWarn = true; so.squallT = 2.4;
+    // two balloons frame the shot from the sides, well clear of the plane, rival and ring
+    setBalloons([{ z: -245, off: -64, y: 60, pal: 'teal' }, { z: -225, off: 26, y: 48, pal: 'amber' }, { z: -120, off: 14, y: 64, pal: 'crimson' }]);
+    // keep the ember thermal column clear of the next ring for a clean hero composition
+    W.thermals = W.thermals.filter(function (th) { return !(th.z > -330 && th.z < -200); });
     app.flight = fl; app.sortie = so; app.rival = r;
     rig.ready = false; rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; clearFx(); keys = {};
     R.seedTrail(fl);
     EW.UI.show(null);
-    EW.UI.toast(EW.t('ach.toast', { name: EW.t('ach.festival') }), 'ach');
   }
 
   function setupShotLanding() {
     demoSave(); EW.setLang(EW.Save.d.settings.lang);
-    var c = EW.contract(12);
-    app.curIdx = 11; app.mode = 'flight'; app.photo = false; app.staged = true; app.finishing = false;
+    clearFestival(); clearToasts();
+    var c = EW.contract(6);
+    app.curIdx = 5; app.isGP = false; app.mode = 'flight'; app.photo = false; app.staged = true; app.finishing = false;
     app.hud.camMode = 'chase'; app.hud.bigMap = false; app.flash = 0; app.shake = 0;
     var so = new EW.Sortie(c, { difficulty: 'standard' });
     for (var i = 0; i < so.gates.length; i++) { so.gates[i].resolved = true; so.gates[i].result = 'hit'; }
     so.totalGates = so.gates.length; so.gateIdx = so.totalGates; so.phase = 'landing'; so.hits = so.totalGates;
     so.streak = so.totalGates; so.maxStreak = so.totalGates; so.mult = 1 + Math.min(so.maxStreak, 6) * 0.1;
-    so.timer = 86.4; so.status = 'flying'; so.bonusCash = 90; so.festival = false; so.bonusRings = [];
-    so.radioLine = { key: so.radio.lines[2], n: 3, total: 3, t: 7.5 };
+    so.timer = 45.2; so.status = 'flying'; so.bonusCash = 0; so.festival = false; so.bonusRings = [];
+    so.radio = null; so.radioLine = null; so.photoMoments = []; so.tauntKey = null; so.tauntT = 0; so.nightReturn = false;
+    so.squallWarn = false; so.squallActive = false; so.squallT = 999; so.daily = false; so.rival = null;
     var fl = new EW.Flight(EW.Save.mods(0.2));
-    var L = so.endDock.lane, pz = L.aimZ - 70, px = W.riverX(pz) + 0.9, ideal = Math.max(0, L.aimZ - pz) * 0.063 + 1.4;
-    fl.reset({ x: px, y: ideal, z: pz, yaw: W.riverYaw(pz) + 0.012, v: 26.5, air: true, throttle: 0.28, flaps: 1 });
-    fl.pitch = -0.03; fl.roll = 0.025; fl.rpm = 0.33; fl.fuel = 24; fl.temp = 0.5; fl.damage = 5;
+    var L = so.endDock.lane, pz = L.aimZ - 44, px = W.riverX(pz) + 1.6, ideal = Math.max(0, L.aimZ - pz) * 0.063 + 1.4;
+    fl.reset({ x: px, y: ideal + 0.3, z: pz, yaw: W.riverYaw(pz) + 0.018, v: 27.2, air: true, throttle: 0.30, flaps: 1 });
+    fl.pitch = -0.028; fl.roll = 0.05; fl.rpm = 0.36; fl.fuel = 24; fl.temp = 0.5; fl.damage = 5;
     fl.hasTakenOff = true; fl.airborne = true; fl.onWater = false; fl.propPhase = 0.7;
     fl.headingDeg = ((fl.yaw * 180 / PI) % 360 + 360) % 360;
     so.planeHdg = fl.headingDeg;
+    setBalloons([{ z: L.aimZ + 40, off: -55, y: 30, pal: 'amber' }, { z: L.aimZ + 70, off: 62, y: 40, pal: 'teal' }]);
     app.flight = fl; app.sortie = so; app.rival = null;
     rig.ready = false; rig.cyaw = undefined; rig.cpitch = undefined; rig.croll = 0; clearFx(); keys = {};
-    R.seedTrail(fl);
+    R.seedTrail(fl); R.seedSpray(fl);
     EW.UI.show(null);
   }
 
   function setupShotHangar() {
-    demoSave(); EW.setLang(EW.Save.d.settings.lang);
+    demoSave(); EW.setLang(EW.Save.d.settings.lang); clearToasts();
     app.mode = 'hangar'; app.staged = true; app.flight = null; app.sortie = null; app.rival = null;
     app.hero = makeHero();
     EW.UI.show('hangar');
@@ -532,11 +554,12 @@
   }
 
   function setupShotDebrief() {
-    demoSave(); EW.setLang(EW.Save.d.settings.lang);
+    demoSave(); EW.setLang(EW.Save.d.settings.lang); clearToasts();
     app.mode = 'debrief'; app.staged = true; app.flight = null; app.sortie = null; app.rival = null;
     app.hero = makeHero();
-    var rep = EW.makeStagedReport(1);
-    rep.next = EW.Save.nextContracts(1, 2);
+    var rep = EW.makeGPStagedReport();
+    rep.next = [6, 9];
+    EW.Save.d.log = [rep.logEntry];
     EW.UI.show('debrief', rep);
     clearHud();
   }
@@ -548,7 +571,13 @@
     else if (name === 'landing') setupShotLanding();
     else if (name === 'hangar') setupShotHangar();
     else if (name === 'debrief') setupShotDebrief();
-    else { demoSave(); app.hero = makeHero(); app.mode = 'title'; EW.UI.show('title'); clearHud(); }
+    else {
+      demoSave(); app.staged = true; app.isGP = false; clearFestival(); clearToasts();
+      // keep the sky behind the hero clean: only distant waterfalls and two balloons/one ring on the right
+      W.waterfalls = W.waterfalls.filter(function (wf) { return wf.z < 100 || wf.z > 520; });
+      setBalloons([{ z: 392, off: -172, y: 40, pal: 'teal' }]);
+      app.hero = makeHero(); app.mode = 'title'; EW.UI.show('title'); clearHud();
+    }
   }
 
   /* ======================================================================
@@ -620,9 +649,26 @@
       res.nightReturn = { flag: f12.nightReturn, key: f12.currentWeather().key, night: !!(EW.WEATHER.night && EW.WEATHER.night.night) };
       res.achievements = { first: !!EW.Save.d.achievements.first_flight, count: Object.keys(EW.Save.d.achievements || {}).length, toast: EW.t('ach.toast', { name: 'X' }).indexOf('X') >= 0 };
       res.systems = { squall: typeof app.sortie.squallT === 'number', photoMoments: app.sortie.photoMoments.length, taunt: 'tauntKey' in app.sortie };
-      // debrief render from staged report
-      var rep = EW.makeStagedReport(1); EW.UI.show('debrief', rep);
-      res.debrief = { grade: rep.grade, ok: rep.ok, totalPay: rep.totalPay, medal: rep.medal, feats: rep.feats.map(function (f) { return f.id; }), mapCanvas: !!document.getElementById('rb-map'), logbook: !!document.querySelector('#s-debrief .lb-mini'), radio: !!document.querySelector('#s-debrief .radio-mini') };
+      // Ember Grand Prix: ghost splits, rival and podium prize
+      var sgp = new EW.Sortie(EW.gpContract());
+      sgp._resolveGate(sgp.gates[0], 1);
+      sgp.earlyLanding = false; sgp.phase = 'landing'; sgp.gateIdx = sgp.totalGates; sgp.timer = 70.5;
+      sgp.landing = { grade: 'A', total: 95, scores: { touch: 95, sink: 95, center: 95, speed: 95, spray: 95 }, bonus: 115, dockKey: 'dock.ember' };
+      sgp.rival.finished = true; sgp.rival.finishTime = 72.2;
+      var rgp = sgp.finish(null, null, { demo: true });
+      res.gp = { gates: sgp.gates.length, rival: !!sgp.rival, ghost: sgp.gpGhostSplits.length, splits: sgp.gpSplits.length, delta: typeof sgp.gpLastDelta === 'number', place: rgp.gp && rgp.gp.place, prize: rgp.gp && rgp.gp.prize, event: rgp.events.some(function (e) { return e.key === 'ev.gpSplit'; }) };
+      app.openScreen('board'); res.gpBtn = !!document.querySelector('#s-board [data-act="gp"]');
+      fireKey('keydown', 'KeyG', 'g'); fireKey('keyup', 'KeyG', 'g');
+      res.gpRun = app.mode + ':' + (app.sortie && app.sortie.gp ? 'gp' : 'no') + ':' + (app.rival ? 'rival' : 'none');
+      // thermal column: real flight model inside a rising ember column earns lift + cash + feat
+      var th0 = W.thermals[0], fth = new EW.Flight(EW.Save.mods(0)); fth.reset({ x: th0.x, y: 45, z: th0.z, yaw: 0, v: 24, air: true, throttle: 0 });
+      var sth = new EW.Sortie(EW.contract(4));
+      for (i = 0; i < 200; i++) { fth.x = th0.x; fth.z = th0.z; fth.step({}, 1 / 60, { windX: 0, windZ: 0, gustVy: 0, thermalMul: 1, turbulence: 0 }); fth.drainEvents(); sth.update(fth, 1 / 60, []); }
+      var rth = sth.finish(fth, null, { demo: true });
+      res.thermal = { inThermal: fth.inThermal, lift: +fth.thermalLift.toFixed(2), ride: +sth.thermalRide.toFixed(2), cash: sth.thermalCash, bonus: rth.thermalBonus, feat: rth.feats.some(function (f) { return f.id === 'updraft'; }) };
+      // debrief render from staged GP report
+      var rep = EW.makeGPStagedReport(); EW.UI.show('debrief', rep);
+      res.debrief = { grade: rep.grade, ok: rep.ok, totalPay: rep.totalPay, medal: rep.medal, gp: !!(rep.gp && rep.gp.place === 1 && rep.gp.prize === 420), podium: !!document.querySelector('#s-debrief .podium-row'), feats: rep.feats.map(function (f) { return f.id; }), mapCanvas: !!document.getElementById('rb-map'), logbook: !!document.querySelector('#s-debrief .lb-mini'), radio: !!document.querySelector('#s-debrief .radio-mini') };
       // crash scenario check: dive into terrain via model only
       var f2 = new EW.Flight(EW.Save.mods(0)); f2.reset({ x: W.riverX(300) + 120, y: 60, z: 300, yaw: 1.2, v: 40, air: true, throttle: 0.7 });
       f2.roll = 0.9; var cr = null;
@@ -638,7 +684,11 @@
         res.radio.chapters === 5 && res.radio.heard >= 1 && res.radio.line &&
         res.nightReturn.flag && res.nightReturn.key === 'night' && res.nightReturn.night &&
         res.achievements.first && res.achievements.toast &&
-        res.debrief.logbook && res.debrief.radio);
+        res.debrief.logbook && res.debrief.radio &&
+        res.gp.gates >= 6 && res.gp.rival && res.gp.ghost === res.gp.gates && res.gp.splits === 1 && res.gp.delta && res.gp.event && res.gp.place === 1 && res.gp.prize === 420 &&
+        res.gpBtn && res.gpRun === 'flight:gp:rival' &&
+        res.thermal.inThermal && res.thermal.lift > 0 && res.thermal.ride >= 1.5 && res.thermal.cash > 0 && res.thermal.bonus > 0 && res.thermal.feat &&
+        res.debrief.gp && res.debrief.podium && res.debrief.feats.indexOf('updraft') >= 0);
     } catch (e) { ERRORS.push('EXCEPTION: ' + ((e && e.stack) || e)); res.pass = false; }
     res.errors = ERRORS.slice();
     res.title = 'TEST-' + (res.pass ? 'PASS' : 'FAIL');

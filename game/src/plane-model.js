@@ -11,9 +11,9 @@
 
   var PALETTES = {
     sunset: {
-      key: 'sunset', body: [247, 232, 202], stripe: [198, 42, 58], accent: [255, 176, 71], tip: [198, 42, 58],
-      floatSide: [244, 226, 192], floatTop: [198, 42, 58], floatBot: [92, 52, 58], glass: [36, 132, 150],
-      glassHot: [255, 198, 124], strut: [236, 214, 178], dark: [70, 42, 46], prop: [255, 240, 214]
+      key: 'sunset', body: [249, 235, 205], stripe: [206, 30, 44], accent: [255, 158, 48], tip: [206, 30, 44],
+      floatSide: [246, 228, 190], floatTop: [206, 30, 44], floatBot: [86, 36, 44], glass: [26, 118, 142],
+      glassHot: [255, 172, 78], strut: [242, 222, 184], dark: [52, 26, 32], prop: [255, 240, 214]
     },
     crimson: {
       key: 'crimson', body: [204, 44, 54], stripe: [255, 236, 204], accent: [255, 190, 90], tip: [255, 236, 204],
@@ -273,9 +273,10 @@
       // two-sided warm shading
       var lit = face.n[0] * slx + face.n[1] * sly + face.n[2] * slz;
       var ab = Math.abs(lit), warm = lit > 0 ? ab : ab * 0.3;
-      var sh = 0.62 + 0.44 * ab + 0.12 * Math.max(0, face.n[1]);
+      var sh = 0.5 + 0.46 * ab + 0.12 * Math.max(0, face.n[1]);
+      if (face.n[1] < -0.15) sh *= 0.84;
       var c = face.c;
-      var rr = Math.min(255, c[0] * sh + 24 * warm), gg = Math.min(255, c[1] * sh + 10 * warm), bb = Math.min(255, c[2] * (sh * 0.94) + 12 * (1 - ab));
+      var rr = Math.min(252, c[0] * sh + 16 * warm), gg = Math.min(250, c[1] * sh + 7 * warm), bb = Math.min(246, c[2] * (sh * 0.92) + 8 * (1 - ab));
       ctx.fillStyle = EW.rgbStr([rr, gg, bb]);
       var zc = face._pz, sx0 = cx + face._px / zc * f, sy0 = cy - face._py / zc * f;
       ctx.beginPath();
@@ -297,37 +298,39 @@
         var phase = st.propPhase || 0;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        if (rpm > 0.3) {
-          // translucent disc from projected axis points
-          ctx.beginPath();
-          for (var pa2 = 0; pa2 < 16; pa2++) {
-            var ang = pa2 / 16 * PI * 2;
-            camPt([Math.cos(ang) * 1.55, 3.22 + Math.sin(ang) * 1.55, 5.58], tmp);
-            var ex = cx + tmp[0] / tmp[2] * f, ey = cy - tmp[1] / tmp[2] * f;
-            if (pa2 === 0) ctx.moveTo(ex, ey); else ctx.lineTo(ex, ey);
+        if (rpm > 0.25) {
+          // radial blur disc from projected rim points, with crisp motion-blur blade wedges
+          var pt2 = [], pa2, ang, ex, ey, dcx = 0, dcy = 0;
+          for (pa2 = 0; pa2 < 20; pa2++) {
+            ang = pa2 / 20 * PI * 2;
+            camPt([Math.cos(ang) * 1.58, 3.22 + Math.sin(ang) * 1.58, 5.58], tmp);
+            ex = cx + tmp[0] / tmp[2] * f; ey = cy - tmp[1] / tmp[2] * f; pt2.push([ex, ey]); dcx += ex; dcy += ey;
           }
-          ctx.closePath();
-          ctx.fillStyle = 'rgba(255,236,205,' + (0.07 + rpm * 0.1).toFixed(3) + ')';
-          ctx.fill();
-          // motion streaks
+          dcx /= 20; dcy /= 20;
+          var rr0 = Math.sqrt((pt2[6][0] - dcx) * (pt2[6][0] - dcx) + (pt2[6][1] - dcy) * (pt2[6][1] - dcy)) || 4;
+          var dg = ctx.createRadialGradient(dcx, dcy, rr0 * 0.08, dcx, dcy, rr0 * 1.06);
+          dg.addColorStop(0, 'rgba(255,236,205,0.02)'); dg.addColorStop(0.55, 'rgba(255,232,196,' + (0.09 + rpm * 0.11).toFixed(3) + ')');
+          dg.addColorStop(0.85, 'rgba(255,244,222,' + (0.2 + rpm * 0.18).toFixed(3) + ')'); dg.addColorStop(1, 'rgba(255,220,170,0)');
+          ctx.beginPath(); ctx.moveTo(pt2[0][0], pt2[0][1]); for (pa2 = 1; pa2 < 20; pa2++) ctx.lineTo(pt2[pa2][0], pt2[pa2][1]); ctx.closePath();
+          ctx.fillStyle = dg; ctx.fill();
           var ns = 6;
-          ctx.lineWidth = Math.max(1.5, 0.09 * psc);
           for (var sb = 0; sb < ns; sb++) {
-            var a0 = phase + sb * PI * 2 / ns;
-            camPt([Math.cos(a0) * 0.28, 3.22 + Math.sin(a0) * 0.28, 5.58], tmp);
-            camPt([Math.cos(a0 + 0.55) * 1.52, 3.22 + Math.sin(a0 + 0.55) * 1.52, 5.58], tmp2);
-            ctx.strokeStyle = 'rgba(255,242,218,' + (0.2 + rpm * 0.2).toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.moveTo(cx + tmp[0] / tmp[2] * f, cy - tmp[1] / tmp[2] * f);
-            ctx.lineTo(cx + tmp2[0] / tmp2[2] * f, cy - tmp2[1] / tmp2[2] * f);
-            ctx.stroke();
+            var a0 = phase + sb * PI * 2 / ns, a1 = a0 + 0.5;
+            camPt([Math.cos(a0) * 0.24, 3.22 + Math.sin(a0) * 0.24, 5.58], tmp);
+            camPt([Math.cos(a1) * 1.5, 3.22 + Math.sin(a1) * 1.5, 5.58], tmp2);
+            var bx0 = cx + tmp[0] / tmp[2] * f, by0 = cy - tmp[1] / tmp[2] * f, bx1 = cx + tmp2[0] / tmp2[2] * f, by1 = cy - tmp2[1] / tmp2[2] * f;
+            ctx.strokeStyle = 'rgba(255,244,224,' + (0.26 + rpm * 0.24).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(2, 0.11 * psc);
+            ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.stroke();
+            var a2 = a0 + 0.07; camPt([Math.cos(a2) * 1.5, 3.22 + Math.sin(a2) * 1.5, 5.58], tmp);
+            ctx.strokeStyle = 'rgba(58,32,28,' + (0.12 + rpm * 0.06).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(1, 0.045 * psc);
+            ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(cx + tmp[0] / tmp[2] * f, cy - tmp[1] / tmp[2] * f); ctx.stroke();
           }
-          // rim glint
-          ctx.beginPath();
-          camPt([-1.55, 3.22, 5.58], tmp); camPt([0, 4.77, 5.58], tmp2);
-          ctx.strokeStyle = 'rgba(255,220,170,' + (0.12 + rpm * 0.14).toFixed(3) + ')';
-          ctx.lineWidth = Math.max(1, 0.05 * psc);
-          ctx.stroke();
+          // rim glint arc
+          ctx.beginPath(); ctx.moveTo(pt2[0][0], pt2[0][1]); for (pa2 = 1; pa2 <= 10; pa2++) ctx.lineTo(pt2[pa2][0], pt2[pa2][1]);
+          ctx.strokeStyle = 'rgba(255,226,180,' + (0.22 + rpm * 0.2).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1.2, 0.055 * psc); ctx.stroke();
         } else {
           // idle: two crisp wooden blades
           for (var bl = 0; bl < 2; bl++) {

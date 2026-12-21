@@ -41,6 +41,8 @@ Holding **W** (or **↑**) alone is enough to throttle up and lift off from the 
 ## Features
 
 - **Twelve contracts** across four contract types — Ember Rings, Mesa Mail, Splashdown and Rival Race — with per-contract weather, wind, start/end docks, par times, three-star ratings and **gold/silver/bronze medal tiers** per contract. The final contract is a **night-return leg** that finishes at a lantern-lit Coyote Bluff dock.
+- **Ember Grand Prix**: a timed checkpoint race reachable from the contract board (🏆 button or `G` on title/board) against VESPER's ghost plane — seven glowing rings across the whole canyon, live split-time deltas and checkpoint progress in a dedicated HUD strip, ghost-split events, and a gold/silver/bronze podium with cash prizes in the Flight Recorder debrief.
+- **Thermal columns**: rising ember spirals (glowing base + helical ember column) visibly mark each thermal; riding one gives real lift, earns riding cash shown live in the HUD, pays out as a separate debrief row and unlocks the **Ember Rider** feat.
 - **Canyon Festival Day**: deterministic festival days (and contracts 5 & 11) string bunting across the canyon, launch a low balloon parade along the river and place optional **gold festival bonus rings** that pay cash and trigger achievement toasts.
 - **Tiered hangar upgrade shop**: three upgrade tracks — **Engine Tuning**, **Float Reinforcement** and **Aero Paint** — each with **three priced tiers** (9 upgrades total) and real flight-model effects (+10% thrust per tier, +12% sink margin per tier, −5% drag per tier), shown alongside a live build summary.
 - **Story radio chapters**: five short EN/ZH radio chapters delivered between contracts, with in-flight HUD subtitles and a transcript panel on the debrief beside the latest logbook entry.
@@ -52,20 +54,20 @@ Holding **W** (or **↑**) alone is enough to throttle up and lift off from the 
 - **Career progression**: earn pay from contract fee, time bonus, splashdown grade, streak multiplier, daily bonus, feats and hidden objectives; unlock later contracts as you complete earlier ones and climb six pilot ranks.
 - **Splashdown grading**: glideslope, centerline, airspeed, sink rate and spray are scored into an S–D grade, shown on a full Flight Recorder debrief with route trace, altitude/speed profile, pay breakdown, medal, feat unlocks and event timeline.
 - **Five refits** in the hangar — long-range tanks, tuned engine, reinforced floats, dock lamps (lights the approach and widens the gate assist) and vario — plus the three-tier upgrade shop above and **four liveries** (Sunset, Crimson, Teal, Storm).
-- **Ten feats** with cash bonuses (first sortie, streak, feather landing, thermal, giant ring, postcard, dust, slalom, collector, ace).
-- **Living golden-hour canyon**: layered strata with warm rim light, distant mesas, sun glare and god rays, river reflections and sparkle, low mist bands, more birds, riverside campfires, drifting pollen, wingtip trail ribbons, glowing title rings and richer sky gradients — all regenerated from a seed.
+- **Eleven feats** with cash bonuses (first sortie, streak, feather landing, thermal, giant ring, postcard, dust, slalom, collector, ace, updraft riding).
+- **Living golden-hour canyon**: layered strata with warm rim light, distant mesas, glowing layered clouds, river sun-glitter, low mist, birds, campfires, drifting embers, wingtip vapour trails, dock crew/crates/lanterns, a lit buoy lane with reflections, waterfall mist puffs and rooster-tail spray on low passes — all regenerated from a seed and framed by a close chase camera with prop-blur and speed lines.
 - **Rival pilot VESPER** races the same route beside you in a dark floatplane, with an on-screen gap meter and taunting radio lines triggered by the race situation.
 - **Flight model**: throttle/rpm, airspeed, lift, flaps, fuel burn, engine temperature and airframe wear, with damage that must be repaired in the hangar.
 - **Two languages** (English and 简体中文) toggled live with `L`, plus difficulty presets, HUD scale, volume, mute and invert-pitch settings; all new title, HUD, logbook and event strings are translated.
 - **Auto-save** of career progress, refits, liveries, feats, daily contract, logbook and settings to local storage.
-- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language, verifies the logbook/daily/photo-moment systems, buys all three first-tier upgrades and checks their real effects, collects a festival bonus ring, checks radio chapters, the final night-return weather switch, achievement unlocks and logbook/radio debrief rendering, then simulates a crash scenario, writing the result JSON into `#test-result`.
-- **Staged screenshot scenes**: `?shot=hangar`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (plus `?shot=title`; add `&lang=zh` for Chinese).
+- **Built-in self-test**: open `?test=enter` to run a headless-friendly check that titles, enters flight, holds `ArrowUp` alone to take off, toggles every screen/camera/map/pause/language, verifies the logbook/daily/photo-moment systems, buys all three first-tier upgrades and checks their real effects, collects a festival bonus ring, checks radio chapters, the final night-return weather switch, achievement unlocks and logbook/radio debrief rendering, verifies the Ember Grand Prix (seven gates, rival, ghost splits, podium prize, board entry and live start) and thermal-column lift/cash/feat scoring, then simulates a crash scenario, writing the result JSON into `#test-result`.
+- **Staged screenshot scenes**: `?shot=title`, `?shot=flight`, `?shot=landing`, `?shot=debrief` (plus `?shot=hangar`; add `&lang=zh` for Chinese).
 
 ## Screenshots
 
 | | |
 | --- | --- |
-| ![Hangar](screenshots/1-title.jpg) | ![Flight](screenshots/2-flight.jpg) |
+| ![Title](screenshots/1-title.jpg) | ![Flight](screenshots/2-flight.jpg) |
 | ![Landing](screenshots/3-landing.jpg) | ![Debrief](screenshots/4-debrief.jpg) |
 
 ## Run it
